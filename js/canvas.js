@@ -288,19 +288,27 @@
     zoomAnclado(TC.vista.escala * delta, r.left + r.width / 2, r.top + r.height / 2);
   };
 
-  if (window.ResizeObserver) {
-    new ResizeObserver(function () {
-      if (TC.vista.ajustar) TC.vista.escala = escalaAjuste();
-      render();
-      TC.emitir('vista');
-      if (TC.recorte) TC.recorte.ajustarLienzo();
-    }).observe(zona);
-  } else {
-    window.addEventListener('resize', function () {
-      if (TC.vista.ajustar) TC.vista.escala = escalaAjuste();
-      render();
-      TC.emitir('vista');
-    });
+  /* Reajuste al cambiar de tamaño la zona del lienzo. Se escucha por varias
+     vías porque ResizeObserver no dispara en todos los navegadores: se guarda
+     la última medida para no repetir trabajo cuando llegan avisos duplicados. */
+  let medidaPrevia = '';
+
+  function alReajustar (forzar) {
+    const clave = zona.clientWidth + 'x' + zona.clientHeight;
+    if (!forzar && clave === medidaPrevia) return;
+    medidaPrevia = clave;
+    if (TC.vista.ajustar) TC.vista.escala = escalaAjuste();
+    render();
+    TC.emitir('vista');
+    if (TC.recorte) TC.recorte.ajustarLienzo();
+  }
+  TC.canvas.reajustar = alReajustar;
+
+  if (window.ResizeObserver) new ResizeObserver(() => alReajustar()).observe(zona);
+  window.addEventListener('resize', () => alReajustar());
+  window.addEventListener('orientationchange', () => setTimeout(alReajustar, 220));
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', () => alReajustar());
   }
 
   /* =======================================================
