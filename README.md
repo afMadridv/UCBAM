@@ -136,4 +136,5 @@ js/app.js       menús, herramientas, atajos, modales y arranque
 ## Notas
 
 - No hay banner de publicidad: ese espacio del panel es la **mesa de recorte**.
+- El pie de la app enlaza al portafolio de Andrés Madrid: <https://andresmadrid.vercel.app>.
 - Nada se sube a ningún servidor y nada queda guardado al cerrar la pestaña.

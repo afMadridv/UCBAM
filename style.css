@@ -403,6 +403,24 @@ button{font:inherit; color:inherit}
 }
 .mesa .boton{width:100%}
 
+/* ---------------- pie ---------------- */
+.pie{
+  flex:none; height:28px; display:flex; align-items:center; justify-content:center;
+  border-top:1px solid var(--borde); background:var(--app);
+}
+.pie-enlace{
+  display:inline-flex; align-items:center; gap:6px;
+  color:var(--texto-suave); text-decoration:none;
+  text-transform:uppercase; letter-spacing:.09em; font-size:10px;
+  padding:3px 8px; border-radius:var(--radio);
+}
+.pie-enlace b{color:var(--texto); font-weight:600}
+.pie-enlace .ico{width:12px; height:12px; opacity:.6}
+.pie-enlace:hover{color:var(--acento); background:rgba(74,122,167,.09)}
+.pie-enlace:hover b{color:var(--acento)}
+.pie-enlace:hover .ico{opacity:1}
+.pie-enlace:focus-visible{outline:2px solid var(--acento); outline-offset:1px}
+
 /* ---------------- modales ---------------- */
 .modal{
   position:fixed; inset:0; z-index:100; background:rgba(20,30,42,.55);
@@ -470,7 +488,8 @@ button{font:inherit; color:inherit}
 /* ---------------- responsive ---------------- */
 @media (max-width:900px){
   body{overflow:auto}
-  .area{flex-direction:column}
+  /* flex:none evita que main encoja bajo su contenido y el pie se le monte */
+  .area{flex-direction:column; flex:none}
   .panel{width:auto; border-left:0; border-top:1px solid var(--borde)}
   .herramientas{
     width:auto; flex-direction:row; justify-content:center; padding:8px;
