@@ -1,0 +1,24 @@
+{
+  "name": "ucbam-reel",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Reel de presentación de UCBAM generado por código con Remotion",
+  "scripts": {
+    "studio": "remotion studio",
+    "render:vertical": "remotion render ReelVertical vertical/ucbam-reel-9x16.mp4",
+    "render:horizontal": "remotion render ReelHorizontal horizontal/ucbam-reel-16x9.mp4",
+    "render": "npm run render:vertical && npm run render:horizontal",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.539",
+    "@remotion/transitions": "4.0.539",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "remotion": "4.0.539"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.12",
+    "typescript": "5.6.3"
+  }
+}
