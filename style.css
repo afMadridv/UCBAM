@@ -20,6 +20,20 @@
   --panel-ancho:292px;
   --barra-alto: 50px;
   --sombra:     0 6px 24px rgba(20,32,45,.16);
+  /* anillo + elevación + ambiente, en lugar de bordes de profundidad */
+  --sombra-borde:
+    0px 0px 0px 1px oklch(0 0 0 / 0.06),
+    0px 1px 2px -1px oklch(0 0 0 / 0.06),
+    0px 2px 4px 0px oklch(0 0 0 / 0.04);
+  --sombra-borde-hover:
+    0px 0px 0px 1px oklch(0 0 0 / 0.08),
+    0px 1px 2px -1px oklch(0 0 0 / 0.08),
+    0px 2px 4px 0px oklch(0 0 0 / 0.06);
+  --sombra-flotante:
+    0px 0px 0px 1px oklch(0 0 0 / 0.06),
+    0px 8px 16px -4px oklch(0 0 0 / 0.10),
+    0px 20px 40px -8px oklch(0 0 0 / 0.14);
+  --contorno-imagen: oklch(0 0 0 / 0.1);
 }
 
 *{box-sizing:border-box}
@@ -32,11 +46,14 @@ body{
   display:flex; flex-direction:column;
   overflow:hidden;
 }
-button{font:inherit; color:inherit}
+button{font:inherit; color:inherit; -webkit-tap-highlight-color:transparent}
 .oculto{display:none !important}
 
-.ico{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;
+.ico{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;
   stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ico *{vector-effect:non-scaling-stroke}
+/* junto a texto semibold el trazo sube a 2 px */
+.boton.primario .ico{stroke-width:2}
 
 /* ---------------- barra superior ---------------- */
 .barra-superior{
@@ -57,11 +74,11 @@ button{font:inherit; color:inherit}
   text-transform:uppercase; letter-spacing:.09em; font-size:11px;
   color:var(--texto-suave); border-radius:var(--radio);
 }
-.menu-boton:hover,.menu.abierto .menu-boton{background:rgba(31,41,51,.07); color:var(--texto)}
+.menu.abierto .menu-boton{background:rgba(31,41,51,.07); color:var(--texto)}
 .menu-lista{
   position:absolute; top:100%; left:0; z-index:60; min-width:216px;
-  background:var(--superficie); border:1px solid var(--borde);
-  border-radius:var(--radio); box-shadow:var(--sombra); padding:4px;
+  background:var(--superficie); border:1px solid transparent;
+  border-radius:8px; box-shadow:var(--sombra-flotante); padding:4px; /* 3 + 4 + 1 */
   display:none;
 }
 .menu.abierto .menu-lista{display:block}
@@ -70,7 +87,6 @@ button{font:inherit; color:inherit}
   background:none; border:0; cursor:pointer; text-align:left;
   padding:7px 10px; border-radius:var(--radio); font-size:13px;
 }
-.menu-lista button:hover{background:var(--superficie2)}
 .menu-lista button[disabled]{opacity:.4; cursor:default; background:none}
 .menu-lista hr{border:0; border-top:1px solid var(--borde); margin:4px 6px}
 .atajo{color:var(--texto-suave); font-size:11px}
@@ -78,19 +94,18 @@ button{font:inherit; color:inherit}
 .acciones-superior{margin-left:auto; display:flex; gap:8px}
 .boton{
   display:inline-flex; align-items:center; justify-content:center; gap:7px;
-  background:var(--superficie); border:1px solid var(--borde-duro);
+  background:var(--superficie); border:1px solid transparent; box-shadow:var(--sombra-borde);
   border-radius:var(--radio); padding:8px 15px; cursor:pointer;
   font-size:13px; line-height:1; white-space:nowrap;
 }
-.boton:hover:not([disabled]){border-color:#a9b2bc; background:#fdfdfe}
 .boton[disabled]{opacity:.42; cursor:default}
-.boton.primario{background:var(--acento); border-color:var(--acento); color:#fff; font-weight:600}
-.boton.primario:hover:not([disabled]){background:var(--acento-osc); border-color:var(--acento-osc)}
+.boton.primario{background:var(--acento); border-color:transparent; box-shadow:none; color:#fff; font-weight:600}
+.boton,.herramienta,.tarjeta-formato{transition:box-shadow 150ms ease-out, background-color 150ms ease-out}
 .boton.boton-icono{padding:8px 10px}
+#btn-deshacer{padding-inline:13px 15px}
 .boton.pequeno{padding:6px 10px; font-size:12px}
 .boton.ancho{width:100%}
-.boton.peligro{color:var(--peligro); border-color:#e0c3c1}
-.boton.peligro:hover:not([disabled]){background:#fdf3f2}
+.boton.peligro{color:var(--peligro)}
 
 /* ---------------- layout ---------------- */
 .area{flex:1; display:flex; min-height:0}
@@ -103,12 +118,11 @@ button{font:inherit; color:inherit}
 }
 .herramienta{
   width:38px; height:38px; display:grid; place-items:center;
-  background:var(--superficie); border:1px solid var(--borde);
+  background:var(--superficie); border:1px solid transparent; box-shadow:var(--sombra-borde);
   border-radius:var(--radio); cursor:pointer; color:var(--texto);
 }
 .herramienta .ico{width:19px;height:19px}
-.herramienta:hover{border-color:var(--acento-cla)}
-.herramienta.activa{background:var(--acento); border-color:var(--acento); color:#fff}
+.herramienta.activa{background:var(--acento); box-shadow:none; color:#fff}
 .separador-herramientas{width:22px; height:1px; background:var(--borde-duro); margin:4px 0}
 
 /* ---------------- escenario ---------------- */
@@ -122,7 +136,7 @@ button{font:inherit; color:inherit}
 #lienzo{
   display:block; touch-action:none;
   box-shadow:0 3px 22px rgba(0,0,0,.42);
-  outline:1px solid rgba(255,255,255,.09);
+  outline:1px solid oklch(1 0 0 / 0.1); outline-offset:-1px;
 }
 .lienzo-recorte{position:absolute; inset:0; width:100%; height:100%; z-index:20; touch-action:none; cursor:crosshair}
 
@@ -169,18 +183,15 @@ button{font:inherit; color:inherit}
   box-shadow:0 8px 20px rgba(6,12,20,.32), inset 0 1px 0 rgba(255,255,255,.4);
   -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px);
 }
-.boton.vidrio:hover:not([disabled]){
-  background:linear-gradient(150deg,rgba(139,180,220,.85),rgba(84,134,180,.72));
-  border-color:rgba(255,255,255,.46);
-}
+
 
 .barra-recorte{
   position:absolute; left:50%; bottom:16px; transform:translateX(-50%); z-index:30;
   /* panel compacto: nunca se estira de punta a punta del lienzo */
   width:max-content; max-width:min(660px, 100% - 24px);
   display:flex; align-items:center; gap:18px; flex-wrap:wrap; justify-content:center;
-  background:rgba(255,255,255,.97); border:1px solid var(--borde);
-  border-radius:var(--radio); box-shadow:var(--sombra); padding:9px 14px;
+  background:rgba(255,255,255,.97); border:1px solid transparent;
+  border-radius:var(--radio); box-shadow:var(--sombra-flotante); padding:9px 14px;
 }
 .recorte-bordes,.recorte-acciones,.recorte-vista,.borde-fila{display:flex; align-items:center; gap:9px}
 .recorte-vista{border-left:1px solid var(--borde); border-right:1px solid var(--borde); padding:0 12px}
@@ -200,7 +211,6 @@ button{font:inherit; color:inherit}
   background:var(--superficie); border:1px solid var(--borde-duro); border-radius:var(--radio);
   padding:5px 10px; font-size:12px; cursor:pointer; line-height:1;
 }
-.punta:hover{border-color:var(--acento-cla)}
 .punta.activa{background:var(--acento); border-color:var(--acento); color:#fff}
 
 /* controles de texto */
@@ -221,7 +231,6 @@ button{font:inherit; color:inherit}
   background:var(--superficie); border:1px solid var(--borde-duro);
   border-radius:var(--radio); color:var(--texto); font-size:13px;
 }
-.tecla:hover{border-color:var(--acento-cla)}
 .tecla.activa{background:var(--acento); border-color:var(--acento); color:#fff}
 .tecla .ico{width:14px; height:14px}
 
@@ -242,18 +251,16 @@ button{font:inherit; color:inherit}
   background:none; border:1px solid transparent; border-radius:var(--radio);
   cursor:pointer; padding:2px 6px; color:var(--texto-suave); font-size:12px; line-height:1.2;
 }
-.zoom-boton:hover{border-color:var(--borde-duro); color:var(--texto)}
 .zoom-texto{font-size:10px; text-transform:uppercase; letter-spacing:.08em}
 .lienzo-chip{
   background:none; border:1px solid var(--borde-duro); border-radius:var(--radio);
   padding:3px 9px; cursor:pointer; color:var(--texto-suave);
   text-transform:uppercase; letter-spacing:.08em; font-size:10px; margin-left:4px;
 }
-.lienzo-chip:hover{color:var(--texto); border-color:#9aa5b1}
 
 /* ---------------- panel ---------------- */
 .panel{
-  width:var(--panel-ancho); flex:none; overflow-y:auto;
+  width:var(--panel-ancho); flex:none; overflow-y:auto; overscroll-behavior:contain;
   border-left:1px solid var(--borde); background:var(--app);
   padding:14px; display:flex; flex-direction:column; gap:14px;
 }
@@ -272,20 +279,19 @@ button{font:inherit; color:inherit}
 .bloque-vacio{margin:0; font-size:12px; color:var(--texto-suave); line-height:1.5}
 
 /* tira de fotos */
-.tira-fotos{display:flex; gap:6px; overflow-x:auto; padding-bottom:4px}
+.tira-fotos{display:flex; gap:6px; overflow-x:auto; overscroll-behavior-x:contain; padding-bottom:4px}
 .foto-chip{
   position:relative; width:46px; height:46px; flex:none; padding:0; cursor:pointer;
   border:1px solid var(--borde-duro); border-radius:var(--radio);
   background:var(--superficie2); overflow:hidden;
 }
-.foto-chip img{width:100%; height:100%; object-fit:cover; display:block}
+.foto-chip img{width:100%; height:100%; object-fit:cover; display:block; outline:1px solid var(--contorno-imagen); outline-offset:-1px}
 .foto-chip.activa{border-color:var(--acento); box-shadow:0 0 0 2px rgba(74,122,167,.28)}
 .foto-chip .quitar{
   position:absolute; top:1px; right:1px; width:15px; height:15px; line-height:13px;
   border:0; border-radius:2px; background:rgba(20,30,42,.72); color:#fff;
   font-size:12px; cursor:pointer; padding:0; display:none;
 }
-.foto-chip:hover .quitar{display:block}
 
 /* lista de capas */
 .lista-capas{display:flex; flex-direction:column; gap:3px}
@@ -294,7 +300,6 @@ button{font:inherit; color:inherit}
   background:var(--superficie); border:1px solid transparent; border-radius:var(--radio);
   cursor:pointer; user-select:none;
 }
-.capa-fila:hover{border-color:var(--borde)}
 .capa-fila.activa{background:#e3ebf3; border-color:var(--acento-cla)}
 .capa-fila.arrastrando{opacity:.5}
 .capa-mango{color:var(--texto-suave); cursor:grab; font-size:13px; line-height:1; touch-action:none}
@@ -318,12 +323,11 @@ button{font:inherit; color:inherit}
   font-size:9px; letter-spacing:.09em; text-transform:uppercase; color:var(--texto-suave);
 }
 .capa-botones{display:flex; gap:1px; opacity:0}
-.capa-fila:hover .capa-botones,.capa-fila.activa .capa-botones{opacity:1}
 .capa-icono{
   background:none; border:0; cursor:pointer; padding:2px; border-radius:2px;
   color:var(--texto-suave); display:grid; place-items:center;
 }
-.capa-icono:hover{background:rgba(31,41,51,.09); color:var(--texto)}
+.capa-fila.activa .capa-botones{opacity:1}
 .capa-icono .ico{width:13px;height:13px}
 .capa-icono.apagado{opacity:.35}
 .capa-fondo{cursor:default}
@@ -390,13 +394,13 @@ button{font:inherit; color:inherit}
 /* mesa de recorte (reemplaza el espacio de publicidad) */
 .bloque-mesa{margin-top:auto}
 .mesa{
-  border:1px dashed var(--borde-duro); border-radius:var(--radio);
+  border:1px dashed var(--borde-duro); border-radius:16px;
   background:var(--superficie2); padding:12px; text-align:center;
 }
 .mesa-previa{
   width:100%; height:120px; object-fit:contain; display:block; margin-bottom:10px;
   background:#e6e9ed; border-radius:2px;
-}
+; outline:1px solid var(--contorno-imagen); outline-offset:-1px}
 .mesa-nombre{
   margin:0 0 9px; font-size:11px; color:var(--texto-suave);
   overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
@@ -412,13 +416,10 @@ button{font:inherit; color:inherit}
   display:inline-flex; align-items:center; gap:6px;
   color:var(--texto-suave); text-decoration:none;
   text-transform:uppercase; letter-spacing:.09em; font-size:10px;
-  padding:3px 8px; border-radius:var(--radio);
+  padding:3px 6px 3px 8px; border-radius:var(--radio);
 }
 .pie-enlace b{color:var(--texto); font-weight:600}
 .pie-enlace .ico{width:12px; height:12px; opacity:.6}
-.pie-enlace:hover{color:var(--acento); background:rgba(74,122,167,.09)}
-.pie-enlace:hover b{color:var(--acento)}
-.pie-enlace:hover .ico{opacity:1}
 .pie-enlace:focus-visible{outline:2px solid var(--acento); outline-offset:1px}
 
 /* ---------------- modales ---------------- */
@@ -427,8 +428,8 @@ button{font:inherit; color:inherit}
   display:flex; align-items:center; justify-content:center; padding:24px;
 }
 .modal-caja{
-  background:var(--app); border:1px solid var(--borde); border-radius:4px;
-  box-shadow:var(--sombra); width:min(760px,100%); max-height:100%;
+  background:var(--app); border:1px solid transparent; border-radius:4px;
+  box-shadow:var(--sombra-flotante), var(--sombra); width:min(760px,100%); max-height:100%;
   display:flex; flex-direction:column; overflow:hidden;
 }
 .modal-angosto{width:min(520px,100%)}
@@ -442,8 +443,7 @@ button{font:inherit; color:inherit}
   background:none; border:0; font-size:22px; line-height:1; cursor:pointer;
   color:var(--texto-suave); padding:0 4px;
 }
-.cerrar:hover{color:var(--texto)}
-.modal-cuerpo{padding:16px 18px; overflow-y:auto}
+.modal-cuerpo{padding:16px 18px; overflow-y:auto; overscroll-behavior:contain}
 .modal-pie{
   padding:12px 18px; border-top:1px solid var(--borde); background:var(--superficie);
   display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;
@@ -461,10 +461,9 @@ button{font:inherit; color:inherit}
 .rejilla-formatos{display:grid; grid-template-columns:repeat(auto-fill,minmax(158px,1fr)); gap:8px}
 .tarjeta-formato{
   display:flex; flex-direction:column; align-items:flex-start; gap:7px; cursor:pointer;
-  background:var(--superficie); border:1px solid var(--borde); border-radius:var(--radio);
-  padding:10px; text-align:left;
+  background:var(--superficie); border:1px solid transparent; box-shadow:var(--sombra-borde);
+  border-radius:var(--radio); padding:10px; text-align:left;
 }
-.tarjeta-formato:hover{border-color:var(--acento-cla)}
 .tarjeta-formato.activa{border-color:var(--acento); box-shadow:0 0 0 1px var(--acento)}
 .mini-lienzo{
   background:var(--acento-cla); border-radius:1px; flex:none;
@@ -518,4 +517,39 @@ button{font:inherit; color:inherit}
   .personalizado{flex-wrap:wrap}
   .num{width:78px; flex:1 1 70px}
   .acciones-superior .boton{padding:8px 11px}
+}
+
+
+/* ---------------- hover: solo con puntero que flota ----------------
+   En táctil :hover queda pegado tras el toque, así que todo vive acá. */
+@media (hover: hover){
+  .menu-boton:hover{background:rgba(31,41,51,.07); color:var(--texto)}
+  .menu-lista button:hover{background:var(--superficie2)}
+  .boton:hover:not([disabled]){box-shadow:var(--sombra-borde-hover); background:#fdfdfe}
+  .boton.primario:hover:not([disabled]){background:var(--acento-osc); box-shadow:none}
+  .boton.peligro:hover:not([disabled]){background:#fdf3f2}
+  .boton.vidrio:hover:not([disabled]){
+    background:linear-gradient(150deg,rgba(139,180,220,.85),rgba(84,134,180,.72));
+    border-color:rgba(255,255,255,.46);
+  }
+  .herramienta:hover:not(.activa){box-shadow:var(--sombra-borde-hover); color:var(--acento)}
+  .punta:hover:not(.activa){border-color:var(--acento-cla)}
+  .tecla:hover:not(.activa){border-color:var(--acento-cla)}
+  .zoom-boton:hover{border-color:var(--borde-duro); color:var(--texto)}
+  .lienzo-chip:hover{color:var(--texto); border-color:#9aa5b1}
+  .foto-chip .quitar{display:none}
+  .foto-chip:hover .quitar{display:block}
+  .capa-fila:hover{border-color:var(--borde)}
+  .capa-fila:hover .capa-botones{opacity:1}
+  .capa-icono:hover{background:rgba(31,41,51,.09); color:var(--texto)}
+  .pie-enlace:hover{color:var(--acento); background:rgba(74,122,167,.09)}
+  .pie-enlace:hover b{color:var(--acento)}
+  .pie-enlace:hover .ico{opacity:1}
+  .cerrar:hover{color:var(--texto)}
+  .tarjeta-formato:hover:not(.activa){box-shadow:var(--sombra-borde-hover)}
+}
+/* sin hover: la × de cada foto se ve siempre y la fila de capas muestra sus botones */
+@media (hover: none){
+  .foto-chip .quitar{display:block}
+  .capa-botones{opacity:1}
 }
