@@ -1,7 +1,7 @@
 import {AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig} from 'remotion';
 import {C, FONT, FONT_TITULAR} from '../theme';
 import {aPath, mancha, tramo, useFormato} from '../lib';
-import {Etiqueta} from '../components/UI';
+import {Etiqueta, Significado} from '../components/UI';
 
 /** 0–8 s · Branding: UCBAM gigante, letras que caen y un trazo que lo rodea. */
 export const Intro: React.FC = () => {
@@ -58,15 +58,18 @@ export const Intro: React.FC = () => {
         })}
       </div>
 
+      {/* mientras la voz deletrea U-C-B-A-M en inglés */}
+      <Significado desde={34} tamano={vertical ? 46 : 44} style={{marginTop: 22, maxWidth: vertical ? 900 : 1400}} />
+
       <div
         style={{
           fontFamily: FONT,
           fontSize: vertical ? 50 : 46,
           color: C.acentoCla,
-          marginTop: 26,
+          marginTop: 22,
           textAlign: 'center',
-          opacity: tramo(frame, 60, 85),
-          transform: `translateY(${tramo(frame, 60, 85, 30, 0)}px)`,
+          opacity: tramo(frame, 112, 135),
+          transform: `translateY(${tramo(frame, 112, 135, 30, 0)}px)`,
           maxWidth: vertical ? 860 : 1400,
         }}
       >
@@ -75,7 +78,7 @@ export const Intro: React.FC = () => {
 
       <div style={{display: 'flex', gap: 16, marginTop: 50, flexWrap: 'wrap', justifyContent: 'center'}}>
         {['HTML', 'CSS', 'JavaScript vanilla', '0 servidores'].map((t, i) => {
-          const p = spring({frame: frame - 110 - i * 6, fps, config: {damping: 200}});
+          const p = spring({frame: frame - 150 - i * 6, fps, config: {damping: 200}});
           return (
             <span
               key={t}

@@ -1,0 +1,673 @@
+[
+ {
+  "id": "intro_nombre",
+  "escena": "intro",
+  "texto": "U. C. B. A. M.",
+  "duracion": 2.759,
+  "palabras": [
+   {
+    "texto": "U",
+    "inicio": 0.104,
+    "fin": 0.403
+   },
+   {
+    "texto": "C",
+    "inicio": 0.526,
+    "fin": 0.933
+   },
+   {
+    "texto": "B",
+    "inicio": 1.123,
+    "fin": 1.422
+   },
+   {
+    "texto": "A",
+    "inicio": 1.64,
+    "fin": 1.884
+   },
+   {
+    "texto": "M",
+    "inicio": 2.074,
+    "fin": 2.509
+   }
+  ]
+ },
+ {
+  "id": "intro",
+  "escena": "intro",
+  "texto": "¡Collages recortados a mano alzada, directo en tu navegador!",
+  "duracion": 3.613,
+  "palabras": [
+   {
+    "texto": "Collages",
+    "inicio": 0.098,
+    "fin": 0.528
+   },
+   {
+    "texto": "recortados",
+    "inicio": 0.54,
+    "fin": 1.15
+   },
+   {
+    "texto": "a",
+    "inicio": 1.162,
+    "fin": 1.21
+   },
+   {
+    "texto": "mano",
+    "inicio": 1.222,
+    "fin": 1.462
+   },
+   {
+    "texto": "alzada",
+    "inicio": 1.473,
+    "fin": 1.892
+   },
+   {
+    "texto": "directo",
+    "inicio": 2.167,
+    "fin": 2.526
+   },
+   {
+    "texto": "en",
+    "inicio": 2.538,
+    "fin": 2.622
+   },
+   {
+    "texto": "tu",
+    "inicio": 2.634,
+    "fin": 2.729
+   },
+   {
+    "texto": "navegador",
+    "inicio": 2.741,
+    "fin": 3.363
+   }
+  ]
+ },
+ {
+  "id": "recorte",
+  "escena": "recorte",
+  "texto": "Dibuja el contorno con el mouse o con el dedo, ¡y al volver al inicio el trazo se cierra solo! ¿Quieres más precisión? ¡Acerca la foto, o corta punto por punto!",
+  "duracion": 10.705,
+  "palabras": [
+   {
+    "texto": "Dibuja",
+    "inicio": 0.098,
+    "fin": 0.505
+   },
+   {
+    "texto": "el",
+    "inicio": 0.516,
+    "fin": 0.6
+   },
+   {
+    "texto": "contorno",
+    "inicio": 0.612,
+    "fin": 1.127
+   },
+   {
+    "texto": "con",
+    "inicio": 1.139,
+    "fin": 1.294
+   },
+   {
+    "texto": "el",
+    "inicio": 1.306,
+    "fin": 1.414
+   },
+   {
+    "texto": "mouse",
+    "inicio": 1.426,
+    "fin": 1.737
+   },
+   {
+    "texto": "o",
+    "inicio": 1.749,
+    "fin": 1.808
+   },
+   {
+    "texto": "con",
+    "inicio": 1.82,
+    "fin": 1.964
+   },
+   {
+    "texto": "el",
+    "inicio": 1.976,
+    "fin": 2.072
+   },
+   {
+    "texto": "dedo",
+    "inicio": 2.083,
+    "fin": 2.394
+   },
+   {
+    "texto": "y",
+    "inicio": 2.646,
+    "fin": 2.741
+   },
+   {
+    "texto": "al",
+    "inicio": 2.753,
+    "fin": 2.861
+   },
+   {
+    "texto": "volver",
+    "inicio": 2.873,
+    "fin": 3.196
+   },
+   {
+    "texto": "al",
+    "inicio": 3.208,
+    "fin": 3.316
+   },
+   {
+    "texto": "inicio",
+    "inicio": 3.328,
+    "fin": 3.698
+   },
+   {
+    "texto": "el",
+    "inicio": 3.71,
+    "fin": 3.806
+   },
+   {
+    "texto": "trazo",
+    "inicio": 3.818,
+    "fin": 4.141
+   },
+   {
+    "texto": "se",
+    "inicio": 4.153,
+    "fin": 4.284
+   },
+   {
+    "texto": "cierra",
+    "inicio": 4.296,
+    "fin": 4.631
+   },
+   {
+    "texto": "solo",
+    "inicio": 4.643,
+    "fin": 5.038
+   },
+   {
+    "texto": "Quieres",
+    "inicio": 5.861,
+    "fin": 6.244
+   },
+   {
+    "texto": "más",
+    "inicio": 6.256,
+    "fin": 6.483
+   },
+   {
+    "texto": "precisión",
+    "inicio": 6.495,
+    "fin": 7.093
+   },
+   {
+    "texto": "Acerca",
+    "inicio": 7.919,
+    "fin": 8.373
+   },
+   {
+    "texto": "la",
+    "inicio": 8.385,
+    "fin": 8.481
+   },
+   {
+    "texto": "foto",
+    "inicio": 8.493,
+    "fin": 8.864
+   },
+   {
+    "texto": "o",
+    "inicio": 9.079,
+    "fin": 9.175
+   },
+   {
+    "texto": "corta",
+    "inicio": 9.187,
+    "fin": 9.521
+   },
+   {
+    "texto": "punto",
+    "inicio": 9.534,
+    "fin": 9.868
+   },
+   {
+    "texto": "por",
+    "inicio": 9.88,
+    "fin": 10.048
+   },
+   {
+    "texto": "punto",
+    "inicio": 10.06,
+    "fin": 10.455
+   }
+  ]
+ },
+ {
+  "id": "cifras",
+  "escena": "cifras",
+  "texto": "¡Todo pasa en tu navegador! Sin servidores, con formatos listos para redes y fondos de pantalla en 4K, ¡y un deshacer que vuelve solo el último paso!",
+  "duracion": 9.544,
+  "palabras": [
+   {
+    "texto": "Todo",
+    "inicio": 0.098,
+    "fin": 0.337
+   },
+   {
+    "texto": "pasa",
+    "inicio": 0.349,
+    "fin": 0.624
+   },
+   {
+    "texto": "en",
+    "inicio": 0.636,
+    "fin": 0.708
+   },
+   {
+    "texto": "tu",
+    "inicio": 0.72,
+    "fin": 0.816
+   },
+   {
+    "texto": "navegador",
+    "inicio": 0.828,
+    "fin": 1.438
+   },
+   {
+    "texto": "Sin",
+    "inicio": 2.273,
+    "fin": 2.548
+   },
+   {
+    "texto": "servidores",
+    "inicio": 2.56,
+    "fin": 3.206
+   },
+   {
+    "texto": "con",
+    "inicio": 3.409,
+    "fin": 3.577
+   },
+   {
+    "texto": "formatos",
+    "inicio": 3.588,
+    "fin": 4.103
+   },
+   {
+    "texto": "listos",
+    "inicio": 4.115,
+    "fin": 4.474
+   },
+   {
+    "texto": "para",
+    "inicio": 4.486,
+    "fin": 4.689
+   },
+   {
+    "texto": "redes",
+    "inicio": 4.701,
+    "fin": 5.048
+   },
+   {
+    "texto": "y",
+    "inicio": 5.06,
+    "fin": 5.108
+   },
+   {
+    "texto": "fondos",
+    "inicio": 5.12,
+    "fin": 5.466
+   },
+   {
+    "texto": "de",
+    "inicio": 5.478,
+    "fin": 5.562
+   },
+   {
+    "texto": "pantalla",
+    "inicio": 5.574,
+    "fin": 6.005
+   },
+   {
+    "texto": "en",
+    "inicio": 6.017,
+    "fin": 6.112
+   },
+   {
+    "texto": "4K",
+    "inicio": 6.124,
+    "fin": 6.687
+   },
+   {
+    "texto": "y",
+    "inicio": 6.962,
+    "fin": 7.057
+   },
+   {
+    "texto": "un",
+    "inicio": 7.069,
+    "fin": 7.189
+   },
+   {
+    "texto": "deshacer",
+    "inicio": 7.201,
+    "fin": 7.691
+   },
+   {
+    "texto": "que",
+    "inicio": 7.703,
+    "fin": 7.823
+   },
+   {
+    "texto": "vuelve",
+    "inicio": 7.835,
+    "fin": 8.134
+   },
+   {
+    "texto": "solo",
+    "inicio": 8.146,
+    "fin": 8.433
+   },
+   {
+    "texto": "el",
+    "inicio": 8.445,
+    "fin": 8.529
+   },
+   {
+    "texto": "último",
+    "inicio": 8.541,
+    "fin": 8.888
+   },
+   {
+    "texto": "paso",
+    "inicio": 8.9,
+    "fin": 9.294
+   }
+  ]
+ },
+ {
+  "id": "collage",
+  "escena": "collage",
+  "texto": "¡Y después lo armas a tu manera! Mueves, escalas y rotas cada recorte, dibujas con el pincel, ¡y sumas textos con la fuente que quieras!",
+  "duracion": 9.102,
+  "palabras": [
+   {
+    "texto": "Y",
+    "inicio": 0.098,
+    "fin": 0.217
+   },
+   {
+    "texto": "después",
+    "inicio": 0.229,
+    "fin": 0.672
+   },
+   {
+    "texto": "lo",
+    "inicio": 0.684,
+    "fin": 0.816
+   },
+   {
+    "texto": "armas",
+    "inicio": 0.828,
+    "fin": 1.15
+   },
+   {
+    "texto": "a",
+    "inicio": 1.162,
+    "fin": 1.222
+   },
+   {
+    "texto": "tu",
+    "inicio": 1.234,
+    "fin": 1.342
+   },
+   {
+    "texto": "manera",
+    "inicio": 1.354,
+    "fin": 1.82
+   },
+   {
+    "texto": "Mueves",
+    "inicio": 2.644,
+    "fin": 3.098
+   },
+   {
+    "texto": "escalas",
+    "inicio": 3.325,
+    "fin": 3.828
+   },
+   {
+    "texto": "y",
+    "inicio": 3.84,
+    "fin": 3.911
+   },
+   {
+    "texto": "rotas",
+    "inicio": 3.923,
+    "fin": 4.294
+   },
+   {
+    "texto": "cada",
+    "inicio": 4.306,
+    "fin": 4.557
+   },
+   {
+    "texto": "recorte",
+    "inicio": 4.569,
+    "fin": 5.036
+   },
+   {
+    "texto": "dibujas",
+    "inicio": 5.311,
+    "fin": 5.742
+   },
+   {
+    "texto": "con",
+    "inicio": 5.754,
+    "fin": 5.897
+   },
+   {
+    "texto": "el",
+    "inicio": 5.909,
+    "fin": 6.005
+   },
+   {
+    "texto": "pincel",
+    "inicio": 6.017,
+    "fin": 6.447
+   },
+   {
+    "texto": "y",
+    "inicio": 6.734,
+    "fin": 6.782
+   },
+   {
+    "texto": "sumas",
+    "inicio": 6.794,
+    "fin": 7.177
+   },
+   {
+    "texto": "textos",
+    "inicio": 7.189,
+    "fin": 7.596
+   },
+   {
+    "texto": "con",
+    "inicio": 7.608,
+    "fin": 7.751
+   },
+   {
+    "texto": "la",
+    "inicio": 7.763,
+    "fin": 7.847
+   },
+   {
+    "texto": "fuente",
+    "inicio": 7.859,
+    "fin": 8.17
+   },
+   {
+    "texto": "que",
+    "inicio": 8.182,
+    "fin": 8.313
+   },
+   {
+    "texto": "quieras",
+    "inicio": 8.325,
+    "fin": 8.852
+   }
+  ]
+ },
+ {
+  "id": "dispositivos",
+  "escena": "dispositivos",
+  "texto": "¡Funciona igual en la computadora y en el celular! Y exportas en alta calidad, sin metadatos.",
+  "duracion": 6.566,
+  "palabras": [
+   {
+    "texto": "Funciona",
+    "inicio": 0.098,
+    "fin": 0.588
+   },
+   {
+    "texto": "igual",
+    "inicio": 0.6,
+    "fin": 0.887
+   },
+   {
+    "texto": "en",
+    "inicio": 0.899,
+    "fin": 0.971
+   },
+   {
+    "texto": "la",
+    "inicio": 0.983,
+    "fin": 1.055
+   },
+   {
+    "texto": "computadora",
+    "inicio": 1.067,
+    "fin": 1.784
+   },
+   {
+    "texto": "y",
+    "inicio": 1.796,
+    "fin": 1.94
+   },
+   {
+    "texto": "en",
+    "inicio": 1.952,
+    "fin": 2.048
+   },
+   {
+    "texto": "el",
+    "inicio": 2.06,
+    "fin": 2.155
+   },
+   {
+    "texto": "celular",
+    "inicio": 2.167,
+    "fin": 2.694
+   },
+   {
+    "texto": "Y",
+    "inicio": 3.517,
+    "fin": 3.672
+   },
+   {
+    "texto": "exportas",
+    "inicio": 3.684,
+    "fin": 4.258
+   },
+   {
+    "texto": "en",
+    "inicio": 4.27,
+    "fin": 4.39
+   },
+   {
+    "texto": "alta",
+    "inicio": 4.402,
+    "fin": 4.641
+   },
+   {
+    "texto": "calidad",
+    "inicio": 4.653,
+    "fin": 5.155
+   },
+   {
+    "texto": "sin",
+    "inicio": 5.359,
+    "fin": 5.574
+   },
+   {
+    "texto": "metadatos",
+    "inicio": 5.586,
+    "fin": 6.316
+   }
+  ]
+ },
+ {
+  "id": "cierre",
+  "escena": "cierre",
+  "texto": "U. C. B. A. M. Your Collage, by Andrés Madrid.",
+  "duracion": 5.929,
+  "palabras": [
+   {
+    "texto": "U",
+    "inicio": 0.104,
+    "fin": 0.403
+   },
+   {
+    "texto": "C",
+    "inicio": 0.526,
+    "fin": 0.933
+   },
+   {
+    "texto": "B",
+    "inicio": 1.123,
+    "fin": 1.422
+   },
+   {
+    "texto": "A",
+    "inicio": 1.64,
+    "fin": 1.884
+   },
+   {
+    "texto": "M",
+    "inicio": 2.074,
+    "fin": 2.509
+   },
+   {
+    "texto": "Your",
+    "inicio": 3.451,
+    "fin": 3.696
+   },
+   {
+    "texto": "Collage",
+    "inicio": 3.723,
+    "fin": 4.226
+   },
+   {
+    "texto": "by",
+    "inicio": 4.416,
+    "fin": 4.647
+   },
+   {
+    "texto": "Andrés",
+    "inicio": 4.674,
+    "fin": 5.122
+   },
+   {
+    "texto": "Madrid",
+    "inicio": 5.149,
+    "fin": 5.679
+   }
+  ]
+ }
+]

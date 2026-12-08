@@ -1,7 +1,7 @@
 import {AbsoluteFill, spring, useCurrentFrame, useVideoConfig} from 'remotion';
 import {C, FONT} from '../theme';
 import {aPath, mancha, tramo, useFormato} from '../lib';
-import {Etiqueta} from '../components/UI';
+import {Etiqueta, Significado} from '../components/UI';
 
 /** 62–70 s · Firma: quién lo hizo y dónde ver más. */
 export const Cierre: React.FC = () => {
@@ -79,11 +79,12 @@ export const Cierre: React.FC = () => {
           fontSize: 26,
           letterSpacing: '.2em',
           color: C.acentoCla,
-          opacity: tramo(frame, 150, 175),
+          opacity: tramo(frame, 100, 125),
         }}
       >
-        UCBAM · HTML · CSS · JAVASCRIPT
+        UCBAM =
       </div>
+      <Significado desde={104} tamano={vertical ? 40 : 36} style={{marginTop: 10}} />
     </AbsoluteFill>
   );
 };

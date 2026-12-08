@@ -1,2 +1,8 @@
 node_modules/
 out/
+tmp/
+# los MP4 se publican como Release de GitHub, no en el repo
+vertical/
+horizontal/
+# se regenera con: node voz/ambiente.js
+public/voz/ambiente.wav

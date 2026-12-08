@@ -140,6 +140,43 @@ export const Etiqueta: React.FC<{texto: string; desde?: number; style?: React.CS
   );
 };
 
+/** Lo que significa la sigla: "Your Collage By Andrés Madrid", iniciales en dorado. */
+export const Significado: React.FC<{desde: number; tamano: number; style?: React.CSSProperties}> = ({
+  desde,
+  tamano,
+  style,
+}) => {
+  const frame = useCurrentFrame();
+  const {fps} = useVideoConfig();
+  const palabras = ['Your', 'Collage', 'By', 'Andrés', 'Madrid'];
+  return (
+    <div
+      style={{
+        display: 'flex',
+        flexWrap: 'wrap',
+        justifyContent: 'center',
+        gap: `0 ${tamano * 0.32}px`,
+        fontFamily: FONT,
+        fontSize: tamano,
+        fontWeight: 600,
+        letterSpacing: '.01em',
+        color: '#d5e2ef',
+        ...style,
+      }}
+    >
+      {palabras.map((p, i) => {
+        const e = spring({frame: frame - desde - i * 4, fps, config: {damping: 200}});
+        return (
+          <span key={p} style={{opacity: e, transform: `translateY(${(1 - e) * 16}px)`}}>
+            <b style={{color: C.oro, fontWeight: 800}}>{p[0]}</b>
+            {p.slice(1)}
+          </span>
+        );
+      })}
+    </div>
+  );
+};
+
 /** Cursor de puntero (círculo con halo). */
 export const Cursor: React.FC<{x: number; y: number; visible?: number; presionado?: boolean}> = ({
   x,

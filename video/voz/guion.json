@@ -1,0 +1,15 @@
+{
+  "voces": {
+    "es": {"voz": "es-US-AlonsoNeural", "velocidad": "+10%", "tono": "+6Hz", "volumen": "+10%"},
+    "en": {"voz": "en-US-GuyNeural", "velocidad": "-8%", "tono": "+4Hz", "volumen": "+10%"}
+  },
+  "frases": [
+    {"id": "intro_nombre", "escena": "intro", "idioma": "en", "texto": "U. C. B. A. M."},
+    {"id": "intro", "escena": "intro", "idioma": "es", "texto": "¡Collages recortados a mano alzada, directo en tu navegador!"},
+    {"id": "recorte", "escena": "recorte", "idioma": "es", "texto": "Dibuja el contorno con el mouse o con el dedo, ¡y al volver al inicio el trazo se cierra solo! ¿Quieres más precisión? ¡Acerca la foto, o corta punto por punto!"},
+    {"id": "cifras", "escena": "cifras", "idioma": "es", "texto": "¡Todo pasa en tu navegador! Sin servidores, con formatos listos para redes y fondos de pantalla en 4K, ¡y un deshacer que vuelve solo el último paso!"},
+    {"id": "collage", "escena": "collage", "idioma": "es", "texto": "¡Y después lo armas a tu manera! Mueves, escalas y rotas cada recorte, dibujas con el pincel, ¡y sumas textos con la fuente que quieras!"},
+    {"id": "dispositivos", "escena": "dispositivos", "idioma": "es", "texto": "¡Funciona igual en la computadora y en el celular! Y exportas en alta calidad, sin metadatos."},
+    {"id": "cierre", "escena": "cierre", "idioma": "en", "texto": "U. C. B. A. M. Your Collage, by Andrés Madrid."}
+  ]
+}
