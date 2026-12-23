@@ -1,4 +1,4 @@
-﻿/* ===========================================================
+/* ===========================================================
    UCBAM · app.js
    Arranque, menús, herramientas, atajos, modales y exportación.
    =========================================================== */
@@ -20,7 +20,7 @@
       const menu = boton.parentElement;
       const abierto = menu.classList.contains('abierto');
       cerrarMenus();
-      if (!abierto) { menu.classList.add('abierto'); refrescarMenus(); }
+      if (!abierto) { menu.classList.add('abierto'); boton.setAttribute('aria-expanded', 'true'); refrescarMenus(); }
       return;
     }
     const accion = e.target.closest('[data-accion]');
@@ -35,7 +35,10 @@
   });
 
   function cerrarMenus () {
-    menus.querySelectorAll('.menu').forEach(m => m.classList.remove('abierto'));
+    menus.querySelectorAll('.menu').forEach(function (m) {
+      m.classList.remove('abierto');
+      m.firstElementChild.setAttribute('aria-expanded', 'false');
+    });
   }
 
   function refrescarMenus () {
@@ -59,10 +62,14 @@
       case 'subir': TC.panel.abrirSelector(); break;
       case 'png': descargar('png'); break;
       case 'jpg': descargar('jpg'); break;
+      case 'copiar': copiarImagen(); break;
+      case 'compartir': compartir(); break;
+      case 'guardar': guardarProyecto(); break;
+      case 'abrir': $('entrada-proyecto').click(); break;
       case 'deshacer': TC.deshacer(); break;
       case 'rehacer': TC.rehacer(); break;
       case 'duplicar': if (sel) TC.canvas.duplicarCapa(sel); break;
-      case 'eliminar': if (sel) TC.canvas.eliminarCapa(sel); break;
+      case 'eliminar': borrarCapa(); break;
       case 'frente': if (sel) TC.canvas.moverEnZ(sel, 'frente'); break;
       case 'fondo': if (sel) TC.canvas.moverEnZ(sel, 'fondo'); break;
       case 'comoUsar': abrirAyuda('uso'); break;
@@ -82,7 +89,9 @@
     const h = b.dataset.herramienta;
 
     if (h === 'borrar') {
-      if (TC.estado.seleccion) TC.canvas.eliminarCapa(TC.estado.seleccion);
+      if (TC.recorte.activo()) return;
+      if (TC.estado.seleccion) borrarCapa();
+      else avisar('Elegí primero la capa que querés eliminar');
       return;
     }
     if (h === 'ajustar') { TC.canvas.ajustarVista(); return; }
@@ -96,9 +105,18 @@
     TC.emitir('herramienta');
   });
 
+  function borrarCapa () {
+    const capa = TC.capaActiva();
+    if (!capa) return;
+    if (capa.bloqueada) { avisar('La capa está bloqueada: tocá el candado para liberarla'); return; }
+    TC.canvas.eliminarCapa(capa.id);
+  }
+
   TC.on('herramienta', function () {
     herramientas.querySelectorAll('.herramienta').forEach(function (b) {
-      b.classList.toggle('activa', b.dataset.herramienta === TC.estado.herramienta);
+      const activa = b.dataset.herramienta === TC.estado.herramienta;
+      b.classList.toggle('activa', activa);
+      if (!/^(borrar|ajustar)$/.test(b.dataset.herramienta)) b.setAttribute('aria-pressed', activa);
     });
     $('barra-pincel').classList.toggle('oculto', TC.estado.herramienta !== 'pincel');
     refrescarEstado();
@@ -157,17 +175,86 @@
   $('btn-rehacer').addEventListener('click', () => TC.rehacer());
   $('btn-descargar').addEventListener('click', () => descargar('png'));
 
-  function descargar (tipo) {
+  /* deja el collage listo para salir; false si no hay nada que exportar */
+  function listoParaExportar () {
     if (TC.recorte.activo()) TC.recorte.cerrar();
-    if (!TC.estado.capas.length &&
-        !confirm('El collage está vacío. ¿Descargar igual?')) return;
-    const antes = TC.estado.seleccion;
-    TC.estado.seleccion = null;             // la selección no se exporta
-    const nombre = TC.canvas.exportar(tipo);
-    TC.estado.seleccion = antes;
-    TC.canvas.render();
-    mensajeEstado('Descargando ' + nombre);
+    if (TC.estado.capas.length || TC.estado.fondo.tipo === 'imagen') return true;
+    avisar('Todavía no hay nada en el collage: subí una foto para empezar');
+    return false;
   }
+
+  function descargar (tipo) {
+    if (!listoParaExportar()) return;
+    TC.canvas.crearImagen(tipo).then(function (blob) {
+      const nombre = TC.canvas.nombreArchivo(tipo);
+      TC.util.bajar(blob, nombre);
+      TC.sinGuardar = false;
+      avisar('Descargado: ' + nombre);
+    }).catch(err => avisar(err.message));
+  }
+
+  function copiarImagen () {
+    if (!listoParaExportar()) return;
+    if (!navigator.clipboard || !window.ClipboardItem) {
+      avisar('Este navegador no permite copiar imágenes: usá Descargar');
+      return;
+    }
+    /* se pasa la promesa, no el resultado: Safari exige que sea en el mismo clic */
+    navigator.clipboard.write([new ClipboardItem({ 'image/png': TC.canvas.crearImagen('png') })])
+      .then(() => avisar('Collage copiado: pegalo donde quieras'))
+      .catch(() => avisar('No se pudo copiar la imagen: usá Descargar'));
+  }
+
+  /* menú de compartir del teléfono (WhatsApp, Instagram…), donde exista */
+  const puedeCompartir = !!(navigator.canShare &&
+    navigator.canShare({ files: [new File([''], 'a.png', { type: 'image/png' })] }));
+  menus.querySelector('[data-accion="compartir"]').classList.toggle('oculto', !puedeCompartir);
+
+  function compartir () {
+    if (!listoParaExportar()) return;
+    TC.canvas.crearImagen('png').then(function (blob) {
+      return navigator.share({ files: [new File([blob], TC.canvas.nombreArchivo('png'), { type: 'image/png' })] });
+    }).catch(function (err) {
+      if (err.name !== 'AbortError') avisar('No se pudo compartir: usá Descargar');
+    });
+  }
+
+  function guardarProyecto () {
+    if (!TC.estado.capas.length && !TC.estado.fotos.length) {
+      avisar('Todavía no hay nada para guardar');
+      return;
+    }
+    if (TC.recorte.activo()) TC.recorte.cerrar();
+    try {
+      const nombre = 'collage-' + new Date().toISOString().slice(0, 10) + '.ucbam';
+      TC.util.bajar(TC.proyecto.crear(), nombre);
+      TC.sinGuardar = false;
+      avisar('Proyecto guardado: ' + nombre);
+    } catch (e) {
+      avisar('El proyecto es demasiado grande para guardarlo: quitá alguna foto');
+    }
+  }
+
+  function abrirProyecto (archivo) {
+    if (TC.sinGuardar && !confirm('Hay cambios sin guardar en este collage. ¿Abrir el otro igual?')) return;
+    if (TC.recorte.activo()) TC.recorte.cerrar();
+    TC.proyecto.abrir(archivo).then(function () {
+      TC.panel.refrescar();
+      TC.actualizar();
+      TC.canvas.ajustarVista();
+      cerrarModal(modalFormato);
+      avisar('Proyecto abierto');
+    }).catch(err => avisar('No se pudo abrir: ' + err.message));
+  }
+  $('entrada-proyecto').addEventListener('change', function () {
+    if (this.files[0]) abrirProyecto(this.files[0]);
+    this.value = '';
+  });
+
+  /* el collage vive solo en esta pestaña: avisar antes de perderlo */
+  window.addEventListener('beforeunload', function (e) {
+    if (TC.sinGuardar && TC.estado.capas.length) { e.preventDefault(); e.returnValue = ''; }
+  });
 
   TC.on('historial', function () {
     const puede = TC.puedeDeshacer();
@@ -183,17 +270,19 @@
      Barra de estado
      ======================================================= */
 
-  let mensajeTemporal = null;
-
-  function mensajeEstado (texto) {
-    mensajeTemporal = texto;
-    refrescarEstado();
-    setTimeout(function () { mensajeTemporal = null; refrescarEstado(); }, 2600);
+  /* aviso breve sobre el lienzo; lo leen también los lectores de pantalla */
+  let relojAviso = null;
+  function avisar (texto) {
+    const caja = $('aviso');
+    caja.textContent = texto;
+    caja.classList.add('visible');
+    clearTimeout(relojAviso);
+    relojAviso = setTimeout(() => caja.classList.remove('visible'), 1800 + texto.length * 45);
   }
+  TC.on('aviso', avisar);
 
   function refrescarEstado () {
     const izq = $('estado-izquierda');
-    if (mensajeTemporal) { izq.textContent = mensajeTemporal; return; }
 
     if (TC.recorte.activo()) {
       const info = TC.recorte.info();
@@ -208,10 +297,12 @@
           : (info.cerrado ? 'Figura cerrada' : 'Figura abierta') + ' · ' + info.puntos +
             (info.puntos === 1 ? ' punto' : ' puntos');
       } else {
-        izq.textContent = info.puntos
+        izq.textContent = info.puntos && info.modo !== 'libre' ? 'Figura lista: tocá Recortar'
+          : info.puntos
           ? (info.cerrado ? 'Trazo cerrado' : 'Trazo abierto') + ' · ' + info.puntos + ' puntos'
-          : (info.sobreCapa ? 'Recortando la capa: dibujá lo que querés conservar'
-                            : 'Dibujá el contorno · pellizcá o rueda para acercar');
+          : info.modo !== 'libre' ? 'Arrastrá para marcar la figura · Shift la hace regular'
+          : info.sobreCapa ? 'Recortando la capa: dibujá lo que querés conservar'
+          : 'Dibujá el contorno · pellizcá o rueda para acercar';
       }
       return;
     }
@@ -245,7 +336,6 @@
   TC.on('cambio', refrescarEstado);
   TC.on('seleccion', refrescarEstado);
   TC.on('recorte', refrescarEstado);
-  TC.on('estado-texto', refrescarEstado);
   TC.on('vista', refrescarVista);
 
   /* =======================================================
@@ -266,6 +356,15 @@
   muestrasBorde.addEventListener('click', function (e) {
     const b = e.target.closest('.muestra[data-borde]');
     if (b) fijarBordeRecorte(b.dataset.borde);
+  });
+  /* al reeditar una capa, la barra muestra el borde de esa capa */
+  TC.on('borde-recorte', function () {
+    const b = TC.recorte.borde;
+    $('borde-grosor').value = b.grosor;
+    $('borde-grosor-valor').textContent = Math.round(b.grosor);
+    muestrasBorde.querySelectorAll('.muestra').forEach(function (m) {
+      m.classList.toggle('activa', m.dataset.borde === (b.activo ? b.color : 'ninguno'));
+    });
   });
   $('borde-color-libre').addEventListener('input', function () {
     fijarBordeRecorte(this.value);
@@ -319,9 +418,20 @@
     e.preventDefault();
     contadorArrastre = 0;
     zona.classList.remove('soltando');
-    TC.panel.agregarArchivos(e.dataTransfer.files).then(function (fotos) {
-      if (fotos.length) mensajeEstado(fotos.length + ' foto(s) listas para recortar');
-    });
+    const proyecto = Array.from(e.dataTransfer.files).find(a => /\.ucbam$/i.test(a.name));
+    if (proyecto) { abrirProyecto(proyecto); return; }
+    cerrarModal(modalFormato);
+    TC.panel.agregarArchivos(e.dataTransfer.files);
+  });
+
+  /* pegar una captura o una imagen copiada */
+  document.addEventListener('paste', function (e) {
+    if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+    const fotos = Array.from(e.clipboardData ? e.clipboardData.files : []).filter(a => /^image\//.test(a.type));
+    if (!fotos.length) return;
+    e.preventDefault();
+    cerrarModal(modalFormato);
+    TC.panel.agregarArchivos(fotos);
   });
 
   /* =======================================================
@@ -329,6 +439,23 @@
      ======================================================= */
 
   const modalFormato = $('modal-formato');
+  const detras = document.querySelectorAll('.barra-superior, .area, .pie');
+  let focoPrevio = null;
+
+  function abrirModal (modal) {
+    if (!hayModal()) focoPrevio = document.activeElement;
+    modal.classList.remove('oculto');
+    detras.forEach(el => { el.inert = true; });        // el foco no se escapa del modal
+    (modal.querySelector('.tarjeta-formato.activa') || modal.querySelector('.cerrar')).focus();
+  }
+  function cerrarModal (modal) {
+    if (modal.classList.contains('oculto')) return;
+    modal.classList.add('oculto');
+    if (hayModal()) return;
+    detras.forEach(el => { el.inert = false; });
+    if (focoPrevio) focoPrevio.focus();
+  }
+  function hayModal () { return !!document.querySelector('.modal:not(.oculto)'); }
   const listaFormatos = $('lista-formatos');
   let primeraVez = true;
 
@@ -361,7 +488,6 @@
     b.addEventListener('click', function () {
       TC.canvas.cambiarFormato(f.ancho, f.alto, f.nombre);
       cerrarFormatos();
-      mensajeEstado('Lienzo ' + f.ancho + ' × ' + f.alto + ' · ' + f.nombre);
     });
     return b;
   }
@@ -391,14 +517,13 @@
       ? 'Elegí el formato del collage' : 'Cambiar el formato del lienzo';
     $('fmt-aviso').textContent = TC.estado.capas.length
       ? 'Las capas se reubican y reescalan solas al cambiar el tamaño.'
-      : 'Podés cambiar el formato en cualquier momento desde acá abajo.';
-    $('cerrar-formato').classList.toggle('oculto', false);
-    modalFormato.classList.remove('oculto');
+      : 'Podés cambiarlo cuando quieras desde la barra de abajo del lienzo.';
+    abrirModal(modalFormato);
   }
 
   function cerrarFormatos () {
     primeraVez = false;
-    modalFormato.classList.add('oculto');
+    cerrarModal(modalFormato);
   }
 
   $('cerrar-formato').addEventListener('click', cerrarFormatos);
@@ -412,7 +537,6 @@
     const conocido = TC.buscarFormato(a, b);
     TC.canvas.cambiarFormato(a, b, conocido ? conocido.nombre : 'Personalizado');
     cerrarFormatos();
-    mensajeEstado('Lienzo ' + a + ' × ' + b + ' px');
   });
 
   /* =======================================================
@@ -422,20 +546,23 @@
   const modalAyuda = $('modal-ayuda');
 
   const TEXTO_USO = `
+    <p class="ayuda-lema"><b>U C B A M</b> · Your Collage By Andrés Madrid</p>
     <ol class="ayuda-lista">
       <li><b>Elegí el formato.</b> Publicación de Instagram, fondo de pantalla 4K, A4… el lienzo toma el tamaño exacto en píxeles.</li>
       <li><b>Subí fotos</b> con el botón del panel o arrastrándolas a la ventana. No hay límite de fotos ni de capas.</li>
       <li><b>Mandá una foto a la mesa de recorte</b> (abajo del panel) y tocá <b>Recortar esta foto</b>.</li>
       <li><b>Dibujá el contorno</b> con el mouse o el dedo y volvé al punto de inicio: el trazo se cierra solo y se recorta esa silueta.</li>
-      <li><b>¿Preferís precisión?</b> Cambiá a <b>Por puntos</b>: cada clic pone un vértice y los une con líneas rectas. Volvé al primero (o <b>Enter</b>) para cerrar; <b>Retroceso</b> quita el último punto.</li>
+      <li><b>¿Preferís precisión?</b> Cambiá a <b>Por puntos</b>: cada clic pone un vértice y los une con líneas rectas. Volvé al primero (o <b>Enter</b>) para cerrar; <b>Retroceso</b> quita el último punto. También hay <b>Rectángulo</b> y <b>Óvalo</b>, o podés usar la foto <b>entera</b>.</li>
       <li><b>Antes de confirmar</b> podés elegir si el recorte lleva <b>borde de color</b> o queda tal cual lo cortaste.</li>
-      <li><b>Acomodá la capa</b>: arrastrala, usá los mangos para escalar y el círculo de arriba para rotar. El recorte guarda su resolución original, así que se mantiene nítido.</li>
+      <li><b>Acomodá la capa</b>: arrastrala, usá los mangos para escalar y el círculo de arriba para rotar. El recorte guarda su resolución original, así que se mantiene nítido. Las líneas rojas te ayudan a centrarla y alinearla; con <b>Alt</b> se mueve libre.</li>
+      <li><b>Dale carácter</b> desde el panel: opacidad, sombra, voltear en espejo y borde. El <b>candado</b> fija una capa para no moverla sin querer.</li>
       <li><b>Dibujá encima</b> con el pincel (<b>B</b>): pincel, marcador, lápiz o neón, con color y grosor a elección. Cada sesión de dibujo entra como una capa más.</li>
       <li><b>Sumá textos</b> con la herramienta <b>T</b>: elegís fuente, tamaño, color, negrita, cursiva y alineación. Doble clic sobre un texto para editarlo.</li>
       <li><b>¿Te equivocaste?</b> Las flechas de arriba deshacen <b>solo el último movimiento</b>, paso a paso.</li>
-      <li><b>Descargá</b> el collage en PNG cuando esté listo.</li>
+      <li><b>Descargá</b> el collage en PNG o JPG, copialo o compartilo desde el menú Archivo.</li>
+      <li><b>¿Lo seguís otro día?</b> <b>Archivo → Guardar proyecto</b> baja un archivo <b>.ucbam</b> con todo adentro; después lo abrís y seguís donde estabas.</li>
     </ol>
-    <p class="modal-aviso">Todo pasa dentro del navegador: nada se sube a ningún servidor y nada queda guardado al cerrar la pestaña.</p>
+    <p class="modal-aviso">Todo pasa dentro del navegador: nada se sube a ningún servidor y nada queda guardado al cerrar la pestaña, salvo lo que descargues.</p>
   `;
 
   const TEXTO_ATAJOS = `
@@ -453,6 +580,10 @@
       <tr><td><kbd>Flechas</kbd></td><td>Mover la capa (con <kbd>Shift</kbd>, de a 10 px)</td></tr>
       <tr><td><kbd>Shift</kbd> al escalar</td><td>Invierte el bloqueo de proporción</td></tr>
       <tr><td><kbd>Shift</kbd> al rotar</td><td>Ángulos de 15°</td></tr>
+      <tr><td><kbd>Alt</kbd> al mover</td><td>Sin imanes de alineación</td></tr>
+      <tr><td><kbd>Ctrl</kbd> + <kbd>V</kbd></td><td>Pegar una imagen copiada</td></tr>
+      <tr><td><kbd>Ctrl</kbd> + <kbd>O</kbd></td><td>Abrir un proyecto</td></tr>
+      <tr><td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd></td><td>Guardar el proyecto</td></tr>
       <tr><td><kbd>Ctrl</kbd> + rueda</td><td>Zoom</td></tr>
       <tr><td><kbd>0</kbd></td><td>Ajustar la vista</td></tr>
       <tr><td><kbd>F</kbd></td><td>Formato del lienzo</td></tr>
@@ -464,11 +595,11 @@
   function abrirAyuda (cual) {
     $('ayuda-titulo').textContent = cual === 'atajos' ? 'Atajos de teclado' : 'Cómo usar UCBAM';
     $('ayuda-cuerpo').innerHTML = cual === 'atajos' ? TEXTO_ATAJOS : TEXTO_USO;
-    modalAyuda.classList.remove('oculto');
+    abrirModal(modalAyuda);
   }
-  $('cerrar-ayuda').addEventListener('click', () => modalAyuda.classList.add('oculto'));
+  $('cerrar-ayuda').addEventListener('click', () => cerrarModal(modalAyuda));
   modalAyuda.addEventListener('click', function (e) {
-    if (e.target === modalAyuda) modalAyuda.classList.add('oculto');
+    if (e.target === modalAyuda) cerrarModal(modalAyuda);
   });
 
   /* =======================================================
@@ -481,6 +612,7 @@
     TC.estado.capas = [];
     TC.estado.seleccion = null;
     TC.estado.fondo = { tipo: 'color', color: '#1d2b3a', imagen: null };
+    TC.dibujo.cerrarSesion();
     TC.reiniciarHistorial();
     TC.panel.refrescar();
     TC.actualizar();
@@ -493,6 +625,19 @@
 
   /* agrupa los empujones con flechas en un solo paso de historial */
   const nudge = { temporizador: null };
+  function cerrarNudge () {
+    if (!nudge.temporizador) return;
+    clearTimeout(nudge.temporizador);
+    nudge.temporizador = null;
+    TC.registrar('mover capa');
+  }
+  TC.on('antes-de-deshacer', cerrarNudge);
+
+  function elegirHerramienta (h) {
+    if (TC.recorte.activo()) TC.recorte.cerrar();
+    TC.estado.herramienta = h;
+    TC.emitir('herramienta');
+  }
 
   document.addEventListener('keydown', function (e) {
     const t = e.target;
@@ -501,55 +646,63 @@
     const ctrl = e.ctrlKey || e.metaKey;
     const capa = TC.capaActiva();
 
+    /* con un modal abierto el teclado es del modal */
+    if (hayModal()) {
+      if (e.key === 'Escape') { cerrarFormatos(); cerrarModal(modalAyuda); }
+      return;
+    }
+
     if (ctrl && e.key.toLowerCase() === 'z') {
       e.preventDefault();
+      /* recortando, deshacer actúa sobre el trazo y no sobre el collage */
+      if (TC.recorte.activo()) {
+        if (TC.recorte.modo === 'puntos') TC.recorte.quitarPunto(); else TC.recorte.rehacerTrazo();
+        return;
+      }
       e.shiftKey ? TC.rehacer() : TC.deshacer();
       return;
     }
-    if (ctrl && e.key.toLowerCase() === 'y') { e.preventDefault(); TC.rehacer(); return; }
-    if (ctrl && e.key.toLowerCase() === 's') { e.preventDefault(); descargar('png'); return; }
+    if (ctrl && e.key.toLowerCase() === 'y') { e.preventDefault(); if (!TC.recorte.activo()) TC.rehacer(); return; }
+    if (ctrl && e.key.toLowerCase() === 's') { e.preventDefault(); e.shiftKey ? guardarProyecto() : descargar('png'); return; }
+    if (ctrl && e.key.toLowerCase() === 'o') { e.preventDefault(); $('entrada-proyecto').click(); return; }
     if (ctrl && e.key.toLowerCase() === 'd') {
       e.preventDefault();
-      if (capa) TC.canvas.duplicarCapa(capa.id);
+      if (capa && !TC.recorte.activo()) TC.canvas.duplicarCapa(capa.id);
       return;
     }
-    if (ctrl) return;
+    if (ctrl || e.altKey) return;
 
-    /* durante el recorte por puntos el teclado maneja la figura */
-    if (TC.recorte.activo() && TC.recorte.modo === 'puntos') {
-      if (e.key === 'Enter') { e.preventDefault(); TC.recorte.cerrarFigura(); return; }
-      if (e.key === 'Backspace' || e.key === 'Delete') {
-        e.preventDefault(); TC.recorte.quitarPunto(); return;
-      }
+    /* durante el recorte el teclado maneja el trazo, nunca las capas */
+    if (TC.recorte.activo()) {
+      const info = TC.recorte.info();
+      if (e.key === 'Enter' && t.tagName !== 'BUTTON') {
+        e.preventDefault();
+        if (info.cerrado) TC.recorte.aplicar(); else TC.recorte.cerrarFigura();
+      } else if (e.key === 'Backspace' || e.key === 'Delete') {
+        e.preventDefault();
+        if (info.modo === 'puntos') TC.recorte.quitarPunto(); else TC.recorte.rehacerTrazo();
+      } else if (e.key === '+' || e.key === '=') TC.recorte.zoom(1.25);
+      else if (e.key === '-') TC.recorte.zoom(1 / 1.25);
+      else if (e.key === '0') TC.recorte.ajustarVista();
+      else if (e.key === 'Escape') TC.recorte.cerrar();
+      if (!/^[vebt]$/i.test(e.key)) return;
     }
 
     switch (e.key) {
       case 'Escape':
-        if (TC.recorte.activo()) TC.recorte.cerrar();
-        else if (TC.estado.herramienta !== 'mover') {
-          TC.estado.herramienta = 'mover'; TC.emitir('herramienta');
-        }
-        else if (!modalFormato.classList.contains('oculto')) cerrarFormatos();
-        else if (!modalAyuda.classList.contains('oculto')) modalAyuda.classList.add('oculto');
+        if (menus.querySelector('.menu.abierto')) cerrarMenus();
+        else if (TC.estado.herramienta !== 'mover') elegirHerramienta('mover');
         else if (TC.estado.seleccion) { TC.estado.seleccion = null; TC.emitir('seleccion'); TC.canvas.render(); }
         return;
       case 'Delete': case 'Backspace':
-        if (capa) { e.preventDefault(); TC.canvas.eliminarCapa(capa.id); }
+        if (capa) { e.preventDefault(); borrarCapa(); }
         return;
-      case 'v': case 'V':
-        if (TC.recorte.activo()) TC.recorte.cerrar();
-        TC.estado.herramienta = 'mover'; TC.emitir('herramienta'); return;
-      case 'e': case 'E':
-        if (TC.recorte.activo()) TC.recorte.cerrar();
-        TC.estado.herramienta = 'rotar'; TC.emitir('herramienta'); return;
+      case 'v': case 'V': elegirHerramienta('mover'); return;
+      case 'e': case 'E': elegirHerramienta('rotar'); return;
+      case 'b': case 'B': elegirHerramienta('pincel'); return;
+      case 't': case 'T': e.preventDefault(); elegirHerramienta('texto'); return;
       case 'r': case 'R':
         TC.panel.recortarFotoActiva(); return;
-      case 'b': case 'B':
-        if (TC.recorte.activo()) TC.recorte.cerrar();
-        TC.estado.herramienta = 'pincel'; TC.emitir('herramienta'); return;
-      case 't': case 'T':
-        if (TC.recorte.activo()) TC.recorte.cerrar();
-        TC.estado.herramienta = 'texto'; TC.emitir('herramienta'); return;
       case 'f': case 'F':
         abrirFormatos(); return;
       case '0':
@@ -566,6 +719,7 @@
 
     if (capa && /^Arrow/.test(e.key)) {
       e.preventDefault();
+      if (capa.bloqueada) return;
       const paso = e.shiftKey ? 10 : 1;
       if (e.key === 'ArrowLeft') capa.x -= paso;
       if (e.key === 'ArrowRight') capa.x += paso;
@@ -573,7 +727,7 @@
       if (e.key === 'ArrowDown') capa.y += paso;
       TC.canvas.render();
       clearTimeout(nudge.temporizador);
-      nudge.temporizador = setTimeout(() => TC.registrar('mover capa'), 420);
+      nudge.temporizador = setTimeout(cerrarNudge, 420);
     }
   });
 
@@ -583,6 +737,14 @@
 
   TC.on('historial', refrescarMenus);
   TC.on('seleccion', refrescarMenus);
+
+  /* los botones que solo tienen ícono se anuncian con el texto de su ayuda */
+  document.querySelectorAll('button[title]').forEach(function (b) {
+    if (!b.textContent.trim() || b.classList.contains('cerrar') || b.classList.contains('zoom-boton')) {
+      b.setAttribute('aria-label', b.title);
+    }
+  });
+  menus.querySelectorAll('.menu-boton').forEach(b => b.setAttribute('aria-expanded', 'false'));
 
   TC.panel.refrescar();
   TC.canvas.ajustarVista();

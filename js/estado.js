@@ -1,4 +1,4 @@
-﻿/* ===========================================================
+/* ===========================================================
    UCBAM · estado.js
    Estado central, formatos de lienzo, historial (deshacer/rehacer)
    y utilidades compartidas. Todo vive en memoria: al cerrar la
@@ -70,8 +70,8 @@ window.TC = window.TC || {};
     fotoActiva: null       // id de la foto en la mesa de recorte
   };
 
-  /* Preferencias de borde para el próximo recorte */
-  TC.bordePorDefecto = { activo: false, color: '#ffffff', grosor: 8 };
+  /* true cuando hay cambios que no se descargaron ni se guardaron */
+  TC.sinGuardar = false;
 
   let contador = 0;
   TC.nuevoId = function (prefijo) {
@@ -113,6 +113,9 @@ window.TC = window.TC || {};
   function copiarCapa (c) {
     const copia = Object.assign({}, c);
     copia.borde = Object.assign({}, c.borde);
+    /* cada paso guarda sus propios trazos: si se compartieran, dibujar
+       modificaría también los pasos anteriores y deshacer no haría nada */
+    if (c.trazos) copia.trazos = c.trazos.map(t => Object.assign({}, t));
     delete copia._cache;      // el cache de escalado se regenera solo
     delete copia._path;
     return copia;
@@ -144,29 +147,32 @@ window.TC = window.TC || {};
     h.pila.push({ etiqueta: etiqueta || 'cambio', datos: instantanea() });
     if (h.pila.length > h.limite) h.pila.shift();
     h.indice = h.pila.length - 1;
+    TC.sinGuardar = h.pila.length > 1;
     TC.emitir('historial');
   };
+
+  function restaurar (paso) {
+    TC.historial.indice += paso;
+    aplicar(TC.historial.pila[TC.historial.indice].datos);
+    TC.sinGuardar = true;
+    TC.emitir('historial');
+    TC.emitir('restaurado');
+    TC.actualizar();
+    return true;
+  }
 
   TC.puedeDeshacer = function () { return TC.historial.indice > 0; };
   TC.puedeRehacer  = function () { return TC.historial.indice < TC.historial.pila.length - 1; };
 
   /** Deshace únicamente el último movimiento. */
   TC.deshacer = function () {
-    if (!TC.puedeDeshacer()) return false;
-    TC.historial.indice -= 1;
-    aplicar(TC.historial.pila[TC.historial.indice].datos);
-    TC.emitir('historial');
-    TC.actualizar();
-    return true;
+    TC.emitir('antes-de-deshacer');       // cierra cambios a medio registrar
+    return TC.puedeDeshacer() && restaurar(-1);
   };
 
   TC.rehacer = function () {
-    if (!TC.puedeRehacer()) return false;
-    TC.historial.indice += 1;
-    aplicar(TC.historial.pila[TC.historial.indice].datos);
-    TC.emitir('historial');
-    TC.actualizar();
-    return true;
+    TC.emitir('antes-de-deshacer');
+    return TC.puedeRehacer() && restaurar(1);
   };
 
   TC.etiquetaDeshacer = function () {
@@ -190,6 +196,19 @@ window.TC = window.TC || {};
   TC.util.rotarPunto = function (x, y, ang) {
     const c = Math.cos(ang), s = Math.sin(ang);
     return { x: x * c - y * s, y: x * s + y * c };
+  };
+
+  /** Lleva el contexto al centro de la capa, con su rotación y volteo. */
+  TC.util.situar = function (c, capa) {
+    c.translate(capa.x, capa.y);
+    c.rotate(capa.rot);
+    if (capa.volteoX || capa.volteoY) c.scale(capa.volteoX ? -1 : 1, capa.volteoY ? -1 : 1);
+  };
+
+  /** Mitad del ancho y del alto que ocupa la capa ya rotada. */
+  TC.util.mitadCaja = function (capa) {
+    const c = Math.abs(Math.cos(capa.rot)), s = Math.abs(Math.sin(capa.rot));
+    return { x: (capa.ancho * c + capa.alto * s) / 2, y: (capa.ancho * s + capa.alto * c) / 2 };
   };
 
   /**
@@ -311,6 +330,7 @@ window.TC = window.TC || {};
         img.onload = function () {
           let fuente = img;
           const lado = Math.max(img.naturalWidth, img.naturalHeight);
+          if (!lado) { rechazar(new Error('La imagen no tiene tamaño')); return; }
           if (lado > TC.LADO_MAXIMO_FOTO) {
             const k = TC.LADO_MAXIMO_FOTO / lado;
             fuente = TC.util.reducir(img, img.naturalWidth * k, img.naturalHeight * k);
@@ -321,7 +341,8 @@ window.TC = window.TC || {};
             img: fuente,
             ancho: fuente.width,
             alto: fuente.height,
-            miniatura: TC.util.miniatura(fuente, 96)
+            miniatura: TC.util.miniatura(fuente, 96),
+            previa: TC.util.miniatura(fuente, 480)
           });
         };
         img.src = lector.result;

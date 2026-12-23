@@ -38,11 +38,15 @@
     const ey = capa.alto / capa.papelAlto;
 
     c.save();
-    c.translate(capa.x, capa.y);
-    c.rotate(capa.rot);
+    TC.util.situar(c, capa);
     c.scale(ex, ey);
     c.translate(-capa.papelAncho / 2, -capa.papelAlto / 2);
     c.lineJoin = 'round';
+
+    /* shadowBlur ignora la escala del contexto: se compensa a mano para que
+       el neón se vea igual en pantalla que en el archivo exportado */
+    const m = c.getTransform();
+    const escala = Math.hypot(m.a, m.b);
 
     capa.trazos.forEach(function (t) {
       const punta = puntaPorId(t.punta);
@@ -61,7 +65,7 @@
       c.lineCap = punta.remate;
       if (punta.brillo) {
         c.shadowColor = t.color;
-        c.shadowBlur = t.grosor * 1.4;
+        c.shadowBlur = t.grosor * 1.4 * escala;
       } else {
         c.shadowBlur = 0;
       }
@@ -79,6 +83,24 @@
     c.globalAlpha = 1;
     c.shadowBlur = 0;
     c.restore();
+  };
+
+  /** ¿El punto (en coordenadas locales de la capa) toca algún trazo? */
+  const lapiz = document.createElement('canvas').getContext('2d');
+  TC.dibujo.toca = function (capa, x, y, holgura) {
+    const ex = capa.ancho / capa.papelAncho, ey = capa.alto / capa.papelAlto;
+    const px = x / ex + capa.papelAncho / 2, py = y / ey + capa.papelAlto / 2;
+    lapiz.lineCap = lapiz.lineJoin = 'round';
+    return capa.trazos.some(function (t) {
+      const ancho = t.grosor + holgura * 2 / Math.min(ex, ey);
+      if (t.puntos.length === 1) {
+        return Math.hypot(px - t.puntos[0][0], py - t.puntos[0][1]) <= ancho / 2;
+      }
+      const path = new Path2D();
+      TC.util.trazarSuave(path, t.puntos, false);
+      lapiz.lineWidth = ancho;
+      return lapiz.isPointInStroke(path, px, py);
+    });
   };
 
   /* -------------------------------------------------------
@@ -110,6 +132,7 @@
       altoNatural: est.lienzo.alto,
       rot: 0,
       visible: true,
+      opacidad: 1,
       borde: { activo: false, color: '#ffffff', grosor: 8 },
       miniatura: null
     };
@@ -136,30 +159,43 @@
     capa.trazos.forEach(function (t) {
       t.puntos = t.puntos.map(p => [p[0] - minX, p[1] - minY]);
     });
-    capa.papelAncho = Math.max(1, maxX - minX);
-    capa.papelAlto = Math.max(1, maxY - minY);
-    capa.ancho = capa.papelAncho;
-    capa.alto = capa.papelAlto;
+
+    /* la caja nueva respeta la escala y el giro que ya tenía la capa */
+    const ex = capa.ancho / capa.papelAncho, ey = capa.alto / capa.papelAlto;
+    const nuevoAncho = Math.max(1, maxX - minX), nuevoAlto = Math.max(1, maxY - minY);
+    const d = TC.util.rotarPunto(
+      (minX + nuevoAncho / 2 - capa.papelAncho / 2) * ex * (capa.volteoX ? -1 : 1),
+      (minY + nuevoAlto / 2 - capa.papelAlto / 2) * ey * (capa.volteoY ? -1 : 1),
+      capa.rot);
+    capa.x += d.x;
+    capa.y += d.y;
+    capa.papelAncho = nuevoAncho;
+    capa.papelAlto = nuevoAlto;
+    capa.ancho = nuevoAncho * ex;
+    capa.alto = nuevoAlto * ey;
     capa.anchoNatural = capa.ancho;
     capa.altoNatural = capa.alto;
-    capa.x = minX + capa.papelAncho / 2;
-    capa.y = minY + capa.papelAlto / 2;
   }
 
-  /* Mientras se dibuja, los puntos van en coordenadas del lienzo.
-     Al soltar se pasan a coordenadas del papel de la capa. */
+  /* lienzo -> papel de la capa, deshaciendo giro, volteo y escala */
   function aPapel (capa, p) {
-    return [p.x - (capa.x - capa.papelAncho / 2), p.y - (capa.y - capa.papelAlto / 2)];
+    const l = TC.util.rotarPunto(p.x - capa.x, p.y - capa.y, -capa.rot);
+    return [
+      l.x * (capa.volteoX ? -1 : 1) * capa.papelAncho / capa.ancho + capa.papelAncho / 2,
+      l.y * (capa.volteoY ? -1 : 1) * capa.papelAlto / capa.alto + capa.papelAlto / 2
+    ];
   }
 
   TC.dibujo.abajo = function (p) {
-    if (!capaActual || !TC.capaPorId(capaActual.id)) capaActual = nuevaCapa();
+    /* deshacer reemplaza los objetos de capa: se busca siempre la versión viva */
+    capaActual = (capaActual && TC.capaPorId(capaActual.id)) || nuevaCapa();
+    TC.estado.seleccion = capaActual.id;
     const o = TC.dibujo.opciones;
     const punta = puntaPorId(o.punta);
     trazo = {
       punta: o.punta,
       color: o.color,
-      grosor: Math.max(0.5, o.grosor * punta.factor),
+      grosor: Math.max(0.5, o.grosor * punta.factor * capaActual.papelAncho / capaActual.ancho),
       puntos: [aPapel(capaActual, p)]
     };
     capaActual.trazos.push(trazo);
@@ -184,7 +220,7 @@
     if (!trazo) return;
     const q = aPapel(capaActual, p);
     const ultimo = trazo.puntos[trazo.puntos.length - 1];
-    if (Math.hypot(q[0] - ultimo[0], q[1] - ultimo[1]) * TC.vista.escala < 2) return;
+    if (Math.hypot(q[0] - ultimo[0], q[1] - ultimo[1]) * (capaActual.ancho / capaActual.papelAncho) * TC.vista.escala < 2) return;
     trazo.puntos.push(q);
     TC.canvas.render();
   };
@@ -212,6 +248,11 @@
     capa.miniatura = TC.canvas.miniaturaDeCapa(capa);
     TC.registrar('borrar trazo');
     TC.actualizar();
+  };
+
+  /** Grosor real de la punta elegida, en px de lienzo (para el cursor). */
+  TC.dibujo.grosorReal = function () {
+    return TC.dibujo.opciones.grosor * puntaPorId(TC.dibujo.opciones.punta).factor;
   };
 
   TC.on('herramienta', function () {

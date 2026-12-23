@@ -1,4 +1,6 @@
-﻿# UCBAM
+# UCBAM
+
+**Your Collage By Andrés Madrid**
 
 App web para armar collages recortando fotos **a mano alzada**. HTML, CSS y JavaScript vanilla:
 sin framework, sin backend, sin base de datos. Todo corre en el navegador y vive en memoria
@@ -44,7 +46,8 @@ resto de la red. `servidor-dev.js` es sólo para probar cómodo, no forma parte 
 4. **Trazo a pulso.** Dibujás el contorno con el mouse o el dedo, punto por punto. Al volver al
    punto de inicio el trazo **se cierra solo** y se ve la silueta viva con el resto atenuado.
    Antes de confirmar elegís si el recorte lleva **borde de color** (y su grosor) o queda tal cual.
-5. **Dos formas de cortar.** En la barra elegís *A mano* (trazo continuo, curvas suavizadas) o
+5. **Cuatro formas de cortar.** Además de *Rectángulo* y *Óvalo* (arrastrando; `Shift` los hace
+   regulares) y de *Usar entera* desde la mesa, en la barra elegís *A mano* (trazo continuo, curvas suavizadas) o
    **Por puntos**: cada clic clava un vértice y lo une al anterior con una línea recta, hasta que
    volvés al primero y la figura se cierra. `Enter` cierra, `Retroceso` quita el último punto,
    doble clic también cierra. Arrastrar en este modo mueve la foto en vez de poner un punto.
@@ -59,6 +62,23 @@ resto de la red. `servidor-dev.js` es sólo para probar cómodo, no forma parte 
    de historial más, así que se deshace.
 9. **Dibujar y escribir.** Ver abajo.
 10. **Descargar** en PNG (o JPG desde el menú Archivo) al tamaño exacto del formato elegido.
+
+## Ajustes de capa
+
+- **Opacidad**, **sombra**, **voltear** en horizontal o vertical y **borde**, desde *Capa seleccionada*.
+- **Imanes**: al mover, la capa se alinea con el centro y los bordes del lienzo y con el centro de las
+  otras capas (líneas rojas). Con `Alt` se mueve libre. Al rotar se endereza cerca de 0°, 90°, 180° y 270°.
+- **Candado**: fija una capa para no moverla ni borrarla sin querer.
+
+## Guardar y seguir otro día
+
+*Archivo → Guardar proyecto* descarga un archivo `.ucbam` con las capas, las fotos y el fondo. Se abre
+con *Abrir proyecto* o arrastrándolo a la ventana. Es un JSON local: al abrirlo se valida cada campo y
+solo se aceptan imágenes incrustadas, nunca direcciones de internet. Si cerrás la pestaña con cambios
+sin guardar, el navegador avisa.
+
+También se puede pegar una imagen con `Ctrl+V`, copiar el collage al portapapeles y, en teléfonos,
+compartirlo directo a otra app.
 
 ## Dibujo y texto
 
@@ -110,6 +130,7 @@ js/canvas.js    lienzo principal: dibujo de capas, selección, mover/escalar/rot
 js/recorte.js   herramienta de lápiz: trazo, cierre automático, Path2D + clip(), zoom y borde
 js/dibujo.js    pincel libre: trazos vectoriales, puntas, color y grosor
 js/texto.js     capas de texto: fuente, tamaño, color, estilo y contorno
+js/proyecto.js  guardar y abrir archivos .ucbam
 js/panel.js     panel lateral: fotos, capas con miniaturas, propiedades de capa, fondo, mesa de recorte
 js/app.js       menús, herramientas, atajos, modales y arranque
 ```
@@ -132,6 +153,9 @@ js/app.js       menús, herramientas, atajos, modales y arranque
 | `Enter` (por puntos) | Cerrar la figura |
 | `Retroceso` (por puntos) | Quitar el último vértice |
 | `F` / `Ctrl+S` | Formato / descargar PNG |
+| `Ctrl+O` / `Ctrl+Shift+S` | Abrir / guardar proyecto |
+| `Ctrl+V` | Pegar una imagen |
+| `Alt` al mover | Sin imanes |
 
 ## Notas
 

@@ -33,6 +33,8 @@
   let sinTocar = true;           // todavía no cambió el zoom a mano
   let puntos = [];               // EN COORDENADAS DE LA FOTO
   let cerrado = false;
+  let trazoSuave = true;         // curvas (a pulso, óvalo) o rectas (puntos, rectángulo)
+  let bordePrevio = null;        // preferencias de borde mientras se reedita una capa
   let animacion = null;
   let desfase = 0;
 
@@ -46,11 +48,12 @@
   TC.recorte = TC.recorte || {};
   TC.recorte.activo = function () { return foto !== null; };
   TC.recorte.borde = { activo: false, color: '#ffffff', grosor: 8 };
-  /* 'libre' = trazo a pulso · 'puntos' = figura de clic en clic */
+  /* 'libre' = a pulso · 'puntos' = de clic en clic · 'rect' y 'ovalo' = arrastrando */
   TC.recorte.modo = 'libre';
 
   TC.recorte.fijarModo = function (m) {
-    TC.recorte.modo = m === 'puntos' ? 'puntos' : 'libre';
+    TC.recorte.modo = ['puntos', 'rect', 'ovalo'].includes(m) ? m : 'libre';
+    trazoSuave = m !== 'puntos' && m !== 'rect';
     puntos = [];
     cerrado = false;
     vistaPrevia = null;
@@ -59,7 +62,24 @@
   };
 
   function esPoli () { return TC.recorte.modo === 'puntos'; }
-  function suave () { return !esPoli(); }
+  function esFigura () { return TC.recorte.modo === 'rect' || TC.recorte.modo === 'ovalo'; }
+  function suave () { return trazoSuave; }
+
+  /** Puntos de un rectángulo u óvalo entre dos esquinas (en px de foto). */
+  function figura (a, b, regular) {
+    let w = b[0] - a[0], h = b[1] - a[1];
+    if (regular) {
+      const l = Math.max(Math.abs(w), Math.abs(h));
+      w = l * (Math.sign(w) || 1); h = l * (Math.sign(h) || 1);
+    }
+    if (TC.recorte.modo === 'rect') {
+      return [a, [a[0] + w, a[1]], [a[0] + w, a[1] + h], [a[0], a[1] + h]];
+    }
+    return Array.from({ length: 72 }, function (_, i) {
+      const t = i / 72 * Math.PI * 2;
+      return [a[0] + w / 2 * (1 + Math.cos(t)), a[1] + h / 2 * (1 + Math.sin(t))];
+    });
+  }
 
   /* -------------------------------------------------------
      Abrir / cerrar
@@ -73,6 +93,8 @@
     modo = null;
     gesto = null;
     sinTocar = true;
+    vistaPrevia = null;
+    trazoSuave = TC.recorte.modo !== 'puntos' && TC.recorte.modo !== 'rect';
     punteros.clear();
 
     zona.scrollTop = 0; zona.scrollLeft = 0;
@@ -99,6 +121,10 @@
   /** Vuelve a recortar una capa ya cortada, para afinarla. */
   TC.recorte.abrirCapa = function (capaObj) {
     if (!capaObj || !capaObj.fuente) return;
+    /* la barra arranca con el borde que la capa ya tenía, para no perderlo */
+    bordePrevio = Object.assign({}, TC.recorte.borde);
+    Object.assign(TC.recorte.borde, capaObj.borde);
+    TC.emitir('borde-recorte');
     abrirCon({
       img: capaObj.fuente,
       ancho: capaObj.anchoFuente,
@@ -118,8 +144,27 @@
     capa.classList.add('oculto');
     barra.classList.add('oculto');
     if (animacion) { cancelAnimationFrame(animacion); animacion = null; }
+    if (bordePrevio) {
+      Object.assign(TC.recorte.borde, bordePrevio);
+      bordePrevio = null;
+      TC.emitir('borde-recorte');
+    }
+    if (TC.estado.herramienta === 'recorte') {
+      TC.estado.herramienta = 'mover';
+      TC.emitir('herramienta');
+    }
     TC.emitir('recorte');
     TC.canvas.render();
+  };
+
+  /** Agrega la foto completa como capa, sin cortarla. */
+  TC.recorte.entera = function (fotoEntera) {
+    TC.recorte.abrir(fotoEntera);
+    if (!foto) return;
+    puntos = [[0, 0], [foto.ancho, 0], [foto.ancho, foto.alto], [0, foto.alto]];
+    trazoSuave = false;
+    cerrado = true;
+    TC.recorte.aplicar();
   };
 
   TC.recorte.rehacerTrazo = function () {
@@ -402,6 +447,7 @@
       modo = 'dibujar';
       cerrado = false;
       puntos = [aFoto(p[0], p[1])];
+      gesto = { origen: puntos[0] };
       pintar();
       TC.emitir('recorte');
     }
@@ -495,6 +541,14 @@
     if (modo !== 'dibujar') return;
 
     const f = aFoto(p[0], p[1]);
+    if (esFigura()) {
+      puntos = figura(gesto.origen, f, e.shiftKey);
+      cerrado = true;
+      pintar();
+      TC.emitir('recorte');
+      e.preventDefault();
+      return;
+    }
     const ultimo = puntos[puntos.length - 1];
     const dPantalla = Math.hypot(f[0] - ultimo[0], f[1] - ultimo[1]) * vista.k;
     if (dPantalla < DIST_MIN) return;
@@ -514,13 +568,15 @@
   });
 
   function puedeAplicar () {
-    return esPoli() ? puntos.length >= 3 : cerrado;
+    return cerrado || (esPoli() && puntos.length >= 3);
   }
 
   function finalizarTrazo () {
     if (modo === 'dibujar') {
-      if (puntos.length >= 6) cerrado = true;
-      else { puntos = []; cerrado = false; }
+      const xs = puntos.map(p => p[0]), ys = puntos.map(p => p[1]);
+      const lado = Math.min(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+      cerrado = puntos.length >= (esFigura() ? 4 : 6) && lado * vista.k > 5;   // un toque no es un trazo
+      if (!cerrado) puntos = [];
     }
     modo = null;
     gesto = null;
@@ -587,11 +643,8 @@
      ------------------------------------------------------- */
 
   TC.recorte.aplicar = function () {
-    if (!foto) return;
-    if (esPoli()) {
-      if (puntos.length < 3) return;
-      cerrado = true;
-    } else if (!cerrado || puntos.length < 6) return;
+    if (!foto || !puedeAplicar()) return;
+    cerrado = true;
 
     const enFoto = puntos.map(function (p) {
       return [
@@ -653,8 +706,6 @@
       TC.canvas.agregarCapa(salida, contorno, nombre, borde, suave());
     }
 
-    TC.estado.herramienta = 'mover';
-    TC.emitir('herramienta');
     TC.recorte.cerrar();
   };
 
@@ -669,7 +720,8 @@
 
     const dx = (caja.minX + caja.ancho / 2) - capaObj.anchoFuente / 2;
     const dy = (caja.minY + caja.alto / 2) - capaObj.altoFuente / 2;
-    const d = TC.util.rotarPunto(dx * escalaX, dy * escalaY, capaObj.rot);
+    const d = TC.util.rotarPunto(
+      dx * escalaX * (capaObj.volteoX ? -1 : 1), dy * escalaY * (capaObj.volteoY ? -1 : 1), capaObj.rot);
 
     capaObj.x += d.x;
     capaObj.y += d.y;
@@ -687,7 +739,7 @@
     capaObj.borde.grosor = TC.recorte.borde.grosor;
     delete capaObj._cache;
     delete capaObj._path;
-    capaObj.miniatura = TC.util.miniatura(salida, 64);
+    capaObj.miniatura = TC.canvas.miniaturaDeCapa(capaObj);
 
     TC.estado.seleccion = capaObj.id;
     TC.registrar('recortar de nuevo');

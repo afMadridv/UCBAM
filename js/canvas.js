@@ -1,4 +1,4 @@
-﻿/* ===========================================================
+/* ===========================================================
    UCBAM · canvas.js
    Lienzo principal del collage: dibujo de capas, selección,
    mover / redimensionar / rotar, zoom y exportación.
@@ -11,6 +11,10 @@
   const ctx = lienzo.getContext('2d');
   const envoltura = document.getElementById('lienzo-envoltura');
   const zona = document.getElementById('lienzo-zona');
+  /* capa transparente para mangos y guías: va por encima y no se recorta en
+     el borde del lienzo, así una capa que se sale se puede seguir agarrando */
+  const guias = document.getElementById('lienzo-guias');
+  const gctx = guias.getContext('2d');
 
   /* Vista: escala = píxeles CSS por píxel del lienzo */
   TC.vista = { escala: 1, ajustar: true, dpr: Math.min(window.devicePixelRatio || 1, 2) };
@@ -30,6 +34,8 @@
   const punteros = new Map();
   let pinza = null;         // zoom de dos dedos
   let arrastreVista = null; // paneo con un dedo sobre el fondo
+  let imanes = [];          // guías de alineación visibles: { eje, v }
+  let punta = null;         // posición del cursor del pincel
 
   /* =======================================================
      Escalado de las fuentes (calidad)
@@ -106,22 +112,60 @@
     }
   }
 
+  const taller = document.createElement('canvas');   // lienzo auxiliar reutilizable
+
+  /**
+   * Pinta una capa. Opacidad y sombra se aplican al conjunto (foto + borde,
+   * o todos los trazos), por eso se arma primero en un lienzo auxiliar.
+   */
   function pintarCapa (c, capa, opciones) {
     if (!capa.visible) return;
+    const opacidad = capa.opacidad == null ? 1 : capa.opacidad;
+    if (opacidad >= 1 && !capa.sombra) { pintarContenido(c, capa, opciones); return; }
 
+    const m = c.getTransform();
+    const escala = Math.hypot(m.a, m.b);
+    const desenfoque = Math.min(TC.estado.lienzo.ancho, TC.estado.lienzo.alto) * 0.022 * escala;
+    const caja = TC.util.mitadCaja(capa);
+    const aire = ((capa.borde && capa.borde.activo ? capa.borde.grosor : 0) + 4 +
+      Math.min(capa.ancho, capa.alto) * 0.1) * escala + desenfoque * 2;
+    const x0 = Math.floor(Math.max(-aire, capa.x * m.a + m.e - caja.x * escala - aire));
+    const y0 = Math.floor(Math.max(-aire, capa.y * m.d + m.f - caja.y * escala - aire));
+    const x1 = Math.ceil(Math.min(c.canvas.width + aire, capa.x * m.a + m.e + caja.x * escala + aire));
+    const y1 = Math.ceil(Math.min(c.canvas.height + aire, capa.y * m.d + m.f + caja.y * escala + aire));
+    if (x1 <= x0 || y1 <= y0) return;
+
+    taller.width = x1 - x0;
+    taller.height = y1 - y0;
+    const t = taller.getContext('2d');
+    t.setTransform(m.a, 0, 0, m.d, m.e - x0, m.f - y0);
+    pintarContenido(t, capa, opciones);
+
+    c.save();
+    c.resetTransform();
+    c.globalAlpha = opacidad;
+    if (capa.sombra) {
+      c.shadowColor = 'rgba(0,0,0,.5)';
+      c.shadowBlur = desenfoque;
+      c.shadowOffsetY = desenfoque * 0.4;
+    }
+    c.drawImage(taller, x0, y0);
+    c.restore();
+  }
+
+  function pintarContenido (c, capa, opciones) {
     /* capas vectoriales: cada módulo sabe pintarse */
-    if (capa.tipo === 'dibujo') { if (TC.dibujo) TC.dibujo.pintar(c, capa); return; }
-    if (capa.tipo === 'texto') { if (TC.texto) TC.texto.pintar(c, capa); return; }
+    if (capa.tipo === 'dibujo') { TC.dibujo.pintar(c, capa); return; }
+    if (capa.tipo === 'texto') { TC.texto.pintar(c, capa); return; }
 
     if (!capa.fuente) return;
     const escalaPix = opciones.escalaPix || 1;
     const dibujo = opciones.rapido
-      ? capa.fuente
+      ? capa._cache || capa.fuente
       : fuenteEscalada(capa, capa.ancho * escalaPix, opciones.cache !== false);
 
     c.save();
-    c.translate(capa.x, capa.y);
-    c.rotate(capa.rot);
+    TC.util.situar(c, capa);
     c.imageSmoothingEnabled = true;
     c.imageSmoothingQuality = opciones.rapido ? 'medium' : 'high';
     c.drawImage(dibujo, -capa.ancho / 2, -capa.alto / 2, capa.ancho, capa.alto);
@@ -173,6 +217,40 @@
     return { x: capa.x + r.x, y: capa.y + r.y };
   }
 
+  /** Redibuja mangos, imanes y cursor del pincel sobre la capa de guías. */
+  function pintarGuias () {
+    const marco = guias.parentElement.getBoundingClientRect();
+    const r = lienzo.getBoundingClientRect();
+    const dpr = TC.vista.dpr, k = TC.vista.escala * dpr;
+    const w = Math.max(1, Math.round(marco.width * dpr)), h = Math.max(1, Math.round(marco.height * dpr));
+    if (guias.width !== w || guias.height !== h) { guias.width = w; guias.height = h; }
+    gctx.resetTransform();
+    gctx.clearRect(0, 0, w, h);
+    if (TC.recorte && TC.recorte.activo()) return;
+    gctx.setTransform(k, 0, 0, k, (r.left - marco.left) * dpr, (r.top - marco.top) * dpr);
+
+    const u = 1 / TC.vista.escala;
+    const { ancho, alto } = TC.estado.lienzo;
+    gctx.lineWidth = u;
+    gctx.strokeStyle = '#e0526a';
+    imanes.forEach(function (g) {
+      gctx.beginPath();
+      if (g.eje === 'x') { gctx.moveTo(g.v, 0); gctx.lineTo(g.v, alto); }
+      else { gctx.moveTo(0, g.v); gctx.lineTo(ancho, g.v); }
+      gctx.stroke();
+    });
+
+    if (TC.estado.herramienta === 'pincel') {
+      if (!punta) return;
+      gctx.beginPath();
+      gctx.arc(punta.x, punta.y, Math.max(1.5 * u, TC.dibujo.grosorReal() / 2), 0, Math.PI * 2);
+      gctx.lineWidth = 3 * u; gctx.strokeStyle = 'rgba(0,0,0,.45)'; gctx.stroke();
+      gctx.lineWidth = 1.4 * u; gctx.strokeStyle = '#fff'; gctx.stroke();
+      return;
+    }
+    pintarSeleccion(gctx);
+  }
+
   function pintarSeleccion (c) {
     const capa = TC.capaActiva();
     if (!capa || !capa.visible) return;
@@ -186,6 +264,7 @@
     c.beginPath();
     esquinas.forEach((p, i) => i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y));
     c.closePath();
+    if (capa.bloqueada) { c.setLineDash([5 * u, 4 * u]); c.stroke(); c.restore(); return; }
     c.stroke();
 
     /* palito del rotador */
@@ -243,12 +322,14 @@
     ctx.clearRect(0, 0, ancho, alto);
 
     pintarEscena(ctx, { rapido: rapido, escalaPix: escalaPix, tablero: true });
-    if (!TC.recorte || !TC.recorte.activo()) pintarSeleccion(ctx);
+    pintarGuias();
 
     document.getElementById('vacio').classList.toggle(
-      'oculto', TC.estado.capas.length > 0 || (TC.recorte && TC.recorte.activo())
+      'oculto', TC.estado.capas.length > 0 || TC.recorte.activo() ||
+        TC.estado.herramienta === 'pincel' || TC.estado.herramienta === 'texto'
     );
   }
+  zona.addEventListener('scroll', pintarGuias);
   TC.canvas.render = render;
 
   /* =======================================================
@@ -349,10 +430,11 @@
       altoNatural: alto,
       rot: 0,
       visible: true,
-      borde: Object.assign({ activo: false, color: '#ffffff', grosor: 8 }, borde || {}),
-      miniatura: TC.util.miniatura(fuenteCanvas, 64)
+      opacidad: 1,
+      borde: Object.assign({ activo: false, color: '#ffffff', grosor: 8 }, borde || {})
     };
 
+    capa.miniatura = TC.canvas.miniaturaDeCapa(capa);
     est.capas.push(capa);
     est.seleccion = capa.id;
     TC.registrar('agregar recorte');
@@ -375,11 +457,12 @@
     const c = document.createElement('canvas');
     c.width = c.height = lado;
     const g = c.getContext('2d');
-    const k = Math.min(lado / Math.max(capa.ancho, 1), lado / Math.max(capa.alto, 1)) * 0.92;
+    const caja = TC.util.mitadCaja(capa);
+    const k = lado / 2 / Math.max(caja.x, caja.y, 1) * 0.92;
     g.translate(lado / 2, lado / 2);
     g.scale(k, k);
     g.translate(-capa.x, -capa.y);
-    pintarCapa(g, capa, { rapido: true, escalaPix: 1 });
+    pintarContenido(g, capa, { escalaPix: k, cache: false });
     return c.toDataURL('image/png');
   };
 
@@ -427,6 +510,7 @@
   /** Cambia el formato del lienzo reubicando las capas proporcionalmente. */
   TC.canvas.cambiarFormato = function (ancho, alto, nombre) {
     const est = TC.estado;
+    if (ancho === est.lienzo.ancho && alto === est.lienzo.alto) return;
     const kx = ancho / est.lienzo.ancho;
     const ky = alto / est.lienzo.alto;
     const k = Math.min(kx, ky);
@@ -449,7 +533,8 @@
      ======================================================= */
 
   function puntoLocal (capa, x, y) {
-    return TC.util.rotarPunto(x - capa.x, y - capa.y, -capa.rot);
+    const p = TC.util.rotarPunto(x - capa.x, y - capa.y, -capa.rot);
+    return { x: capa.volteoX ? -p.x : p.x, y: capa.volteoY ? -p.y : p.y };
   }
 
   function dentroDeCapa (capa, x, y) {
@@ -457,7 +542,8 @@
     const hw = capa.ancho / 2, hh = capa.alto / 2;
     if (Math.abs(p.x) > hw || Math.abs(p.y) > hh) return false;
 
-    /* dibujos y textos: alcanza con el rectángulo */
+    /* en un dibujo cuenta el trazo, no el rectángulo vacío que lo rodea */
+    if (capa.tipo === 'dibujo') return TC.dibujo.toca(capa, p.x, p.y, 8 / TC.vista.escala);
     if (capa.tipo !== 'recorte' || !capa.fuente) return true;
 
     /* prueba de transparencia: si el pixel del recorte es transparente,
@@ -480,7 +566,7 @@
   function capaEnPunto (x, y) {
     const capas = TC.estado.capas;
     for (let i = capas.length - 1; i >= 0; i--) {
-      if (capas[i].visible && dentroDeCapa(capas[i], x, y)) return capas[i];
+      if (capas[i].visible && !capas[i].bloqueada && dentroDeCapa(capas[i], x, y)) return capas[i];
     }
     return null;
   }
@@ -490,7 +576,10 @@
 
   function mangoEnPunto (x, y) {
     const capa = TC.capaActiva();
-    if (!capa || !capa.visible) return null;
+    if (!capa || !capa.visible || capa.bloqueada) return null;
+    /* en capas chicas los mangos se juntan: el centro queda libre para mover */
+    const l = puntoLocal(capa, x, y);
+    if (Math.abs(l.x) < capa.ancho * 0.25 && Math.abs(l.y) < capa.alto * 0.25) return null;
     const tol = (TACTIL ? 22 : 12) / TC.vista.escala;
 
     const r = puntoRotador(capa);
@@ -505,11 +594,32 @@
     return null;
   }
 
-  const CURSORES = ['ns-resize', 'nesw-resize', 'ew-resize', 'nwse-resize'];
+  const CURSORES = ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize'];
   function cursorMango (capa, m) {
-    const ang = Math.atan2(m.uy, m.ux) + capa.rot;
-    let i = Math.round(((ang * 180 / Math.PI) + 360) % 180 / 45) % 4;
-    return CURSORES[(i + 3) % 4];
+    const grados = (Math.atan2(m.uy, m.ux) + capa.rot) * 180 / Math.PI;
+    return CURSORES[Math.round(((grados % 180) + 180) % 180 / 45) % 4];
+  }
+
+  /**
+   * Imanes: acerca la capa a los bordes y al centro del lienzo, y al centro
+   * de las otras capas. Deja anotadas las guías que hay que dibujar.
+   */
+  function imantar (capa) {
+    const tol = 7 / TC.vista.escala;
+    const caja = TC.util.mitadCaja(capa);
+    const { ancho, alto } = TC.estado.lienzo;
+    imanes = [];
+    [['x', ancho, caja.x], ['y', alto, caja.y]].forEach(function (d) {
+      const eje = d[0], largo = d[1], mitad = d[2];
+      const opciones = [[largo / 2, 0], [0, -mitad], [largo, mitad]];
+      TC.estado.capas.forEach(o => { if (o !== capa && o.visible) opciones.push([o[eje], 0]); });
+      let mejor = null;
+      opciones.forEach(function (o) {
+        const dist = Math.abs(capa[eje] + o[1] - o[0]);
+        if (dist < tol && (!mejor || dist < mejor.dist)) mejor = { dist: dist, v: o[0], corr: o[1] };
+      });
+      if (mejor) { capa[eje] = mejor.v - mejor.corr; imanes.push({ eje: eje, v: mejor.v }); }
+    });
   }
 
   /* =======================================================
@@ -542,12 +652,17 @@
     delete c._path;
     interaccion = null;
     rapido = false;
+    imanes = [];
     render();
     TC.emitir('capa-en-vivo');
   }
 
-  lienzo.addEventListener('pointerdown', function (e) {
-    if (TC.recorte && TC.recorte.activo()) return;
+  zona.addEventListener('pointerdown', function (e) {
+    if (TC.recorte.activo()) return;
+    /* clic en una barra de desplazamiento: lo atiende el navegador */
+    if (e.target === zona && (e.offsetX > zona.clientWidth || e.offsetY > zona.clientHeight)) return;
+    /* sacar el foco de los campos del panel para que anden los atajos */
+    if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
     punteros.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
     /* dos dedos: pinza para acercar. Lo que el primer dedo haya movido
@@ -567,12 +682,13 @@
 
     /* herramientas que no tocan capas existentes */
     if (herramienta === 'pincel' && TC.dibujo) {
-      try { lienzo.setPointerCapture(e.pointerId); } catch (err) { /* sintético */ }
+      try { zona.setPointerCapture(e.pointerId); } catch (err) { /* sintético */ }
       TC.dibujo.abajo(p);
       e.preventDefault();
       return;
     }
     if (herramienta === 'texto' && TC.texto) {
+      punteros.delete(e.pointerId);   // el foco pasa al panel: no se espera el pointerup
       TC.texto.clic(p);
       e.preventDefault();
       return;
@@ -601,7 +717,7 @@
           x: e.clientX, y: e.clientY,
           sl: zona.scrollLeft, st: zona.scrollTop, movio: false
         };
-        try { lienzo.setPointerCapture(e.pointerId); } catch (err) { /* sintético */ }
+        try { zona.setPointerCapture(e.pointerId); } catch (err) { /* sintético */ }
         return;
       }
     }
@@ -629,13 +745,13 @@
     }
 
     rapido = true;
-    try { lienzo.setPointerCapture(e.pointerId); } catch (err) { /* puntero sintético */ }
+    try { zona.setPointerCapture(e.pointerId); } catch (err) { /* puntero sintético */ }
     render();
     TC.emitir('seleccion');
     e.preventDefault();
   });
 
-  lienzo.addEventListener('pointermove', function (e) {
+  zona.addEventListener('pointermove', function (e) {
     if (punteros.has(e.pointerId)) punteros.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
     if (pinza && punteros.size >= 2) {
@@ -653,14 +769,16 @@
       if (Math.abs(dx) > 3 || Math.abs(dy) > 3) arrastreVista.movio = true;
       zona.scrollLeft = arrastreVista.sl - dx;
       zona.scrollTop = arrastreVista.st - dy;
-      lienzo.style.cursor = 'grabbing';
+      zona.style.cursor = 'grabbing';
       e.preventDefault();
       return;
     }
 
-    if (TC.estado.herramienta === 'pincel' && TC.dibujo && TC.dibujo.dibujando()) {
-      TC.dibujo.mover(coords(e));
-      e.preventDefault();
+    if (TC.estado.herramienta === 'pincel') {
+      punta = coords(e);
+      zona.style.cursor = 'none';
+      if (TC.dibujo.dibujando()) { TC.dibujo.mover(punta); e.preventDefault(); }
+      else pintarGuias();
       return;
     }
 
@@ -671,10 +789,11 @@
       const capa = TC.capaActiva();
       const m = mangoEnPunto(p.x, p.y);
       if (TC.recorte && TC.recorte.activo()) return;
-      if (TC.estado.herramienta === 'rotar') lienzo.style.cursor = 'grab';
-      else if (m && m.tipo === 'rotar') lienzo.style.cursor = 'grab';
-      else if (m) lienzo.style.cursor = cursorMango(capa, m.mango);
-      else lienzo.style.cursor = capaEnPunto(p.x, p.y) ? 'move' : 'default';
+      if (TC.estado.herramienta === 'texto') zona.style.cursor = 'text';
+      else if (TC.estado.herramienta === 'rotar') zona.style.cursor = 'grab';
+      else if (m && m.tipo === 'rotar') zona.style.cursor = 'grab';
+      else if (m) zona.style.cursor = cursorMango(capa, m.mango);
+      else zona.style.cursor = capaEnPunto(p.x, p.y) ? 'move' : 'default';
       return;
     }
 
@@ -684,10 +803,16 @@
     if (interaccion.gesto.tipo === 'mover') {
       capa.x = ini.x + (p.x - interaccion.puntero.x);
       capa.y = ini.y + (p.y - interaccion.puntero.y);
+      if (e.altKey) imanes = []; else imantar(capa);     // Alt = libre, sin imanes
     } else if (interaccion.gesto.tipo === 'rotar') {
       const ang = Math.atan2(p.y - capa.y, p.x - capa.x);
       let nueva = ini.rot + (ang - interaccion.angInicial);
       if (e.shiftKey) nueva = Math.round(nueva / (Math.PI / 12)) * (Math.PI / 12);
+      else if (!e.altKey) {
+        /* se endereza solo cerca de 0°, 90°, 180° y 270° */
+        const recto = Math.round(nueva / (Math.PI / 2)) * (Math.PI / 2);
+        if (Math.abs(nueva - recto) < 0.045) nueva = recto;
+      }
       capa.rot = nueva;
     } else if (interaccion.gesto.tipo === 'escalar') {
       const m = interaccion.gesto.mango;
@@ -725,6 +850,7 @@
     const tipo = interaccion.gesto.tipo;
     interaccion = null;
     rapido = false;
+    imanes = [];
     if (movio) {
       TC.registrar(tipo === 'mover' ? 'mover capa' : tipo === 'rotar' ? 'rotar capa' : 'escalar capa');
       TC.actualizar();
@@ -742,7 +868,7 @@
     if (arrastreVista) {
       const toque = !arrastreVista.movio;
       arrastreVista = null;
-      lienzo.style.cursor = 'default';
+      zona.style.cursor = 'default';
       if (toque && TC.estado.seleccion !== null) {
         TC.estado.seleccion = null;
         TC.emitir('seleccion');
@@ -753,11 +879,14 @@
     terminarGesto();
   }
 
-  lienzo.addEventListener('pointerup', soltarPuntero);
-  lienzo.addEventListener('pointercancel', soltarPuntero);
+  zona.addEventListener('pointerup', soltarPuntero);
+  zona.addEventListener('pointercancel', soltarPuntero);
+  zona.addEventListener('pointerleave', function () {
+    if (punta && !TC.dibujo.dibujando()) { punta = null; pintarGuias(); }
+  });
 
   /* doble clic sobre un texto: lo manda a editar */
-  lienzo.addEventListener('dblclick', function (e) {
+  zona.addEventListener('dblclick', function (e) {
     const p = coords(e);
     const capa = capaEnPunto(p.x, p.y);
     if (capa && capa.tipo === 'texto' && TC.texto) {
@@ -778,46 +907,47 @@
      Exportar
      ======================================================= */
 
-  TC.canvas.exportar = function (tipo) {
+  /** Pinta el collage a tamaño final y devuelve una promesa con el archivo. */
+  TC.canvas.crearImagen = function (tipo) {
     const { ancho, alto } = TC.estado.lienzo;
     const salida = document.createElement('canvas');
     salida.width = ancho;
     salida.height = alto;
-    const c = salida.getContext('2d');
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    pintarEscena(c, {
-      rapido: false,
-      escalaPix: 1,
-      cache: false,
-      tablero: false,
-      opaco: tipo === 'jpg'
-    });
-
-    const mime = tipo === 'jpg' ? 'image/jpeg' : 'image/png';
-    const ext = tipo === 'jpg' ? 'jpg' : 'png';
-    const nombre = 'ucbam-' + ancho + 'x' + alto + '.' + ext;
-
-    function bajar (url, revocar) {
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = nombre;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      if (revocar) setTimeout(() => URL.revokeObjectURL(url), 4000);
-    }
-
-    if (salida.toBlob) {
+    pintarEscena(salida.getContext('2d'), { escalaPix: 1, cache: false, opaco: tipo === 'jpg' });
+    return new Promise(function (resolver, rechazar) {
       salida.toBlob(function (blob) {
-        if (blob) bajar(URL.createObjectURL(blob), true);
-        else bajar(salida.toDataURL(mime, 0.92), false);
-      }, mime, 0.92);
-    } else {
-      bajar(salida.toDataURL(mime, 0.92), false);
-    }
-    return nombre;
+        if (blob) resolver(blob);
+        else rechazar(new Error('El navegador no pudo crear una imagen de ' + ancho + ' × ' + alto));
+      }, tipo === 'jpg' ? 'image/jpeg' : 'image/png', 0.95);
+    });
   };
 
+  TC.canvas.nombreArchivo = function (ext) {
+    const l = TC.estado.lienzo;
+    return 'ucbam-' + l.ancho + 'x' + l.alto + '.' + ext;
+  };
+
+  TC.util.bajar = function (blob, nombre) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = nombre;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  };
+
+  /* deshacer puede cambiar el formato: la vista se vuelve a encuadrar */
+  TC.on('restaurado', function () {
+    if (TC.vista.ajustar) TC.vista.escala = escalaAjuste();
+    TC.emitir('vista');
+  });
+  TC.on('herramienta', function () {
+    punta = null;
+    zona.style.cursor = 'default';
+    render();
+  });
   TC.on('cambio', render);
 
 })(window.TC);

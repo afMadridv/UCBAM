@@ -57,9 +57,10 @@
 
   TC.texto = TC.texto || {};
 
-  /* Estilo con el que nace el próximo texto */
+  /* Estilo con el que nace el próximo texto. Tamaño 0 = proporcional al
+     lienzo, para que en 4K no nazca diminuto. */
   TC.texto.opciones = {
-    familia: 'sans', tamano: 92, color: '#ffffff',
+    familia: 'sans', tamano: 0, color: '#ffffff',
     negrita: true, cursiva: false, alineacion: 'centro'
   };
 
@@ -139,8 +140,7 @@
     const ey = capa.alto / (capa.altoBase || m.alto);
 
     c.save();
-    c.translate(capa.x, capa.y);
-    c.rotate(capa.rot);
+    TC.util.situar(c, capa);
     c.scale(ex, ey);
     c.translate(-(capa.anchoBase || m.ancho) / 2, -(capa.altoBase || m.alto) / 2);
 
@@ -180,7 +180,7 @@
       tipo: 'texto',
       texto: texto || 'Escribí acá',
       familia: o.familia,
-      tamano: o.tamano,
+      tamano: o.tamano || Math.round(Math.min(est.lienzo.ancho, est.lienzo.alto) * 0.085),
       color: o.color,
       negrita: o.negrita,
       cursiva: o.cursiva,
@@ -192,6 +192,7 @@
       anchoNatural: 100, altoNatural: 100,
       rot: 0,
       visible: true,
+      opacidad: 1,
       borde: { activo: false, color: '#101820', grosor: 6 }
     };
     TC.texto.remedir(capa);
